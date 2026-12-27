@@ -8,6 +8,7 @@ version is out ([Updates](docs/guide.en.md#updates)).
 ## Unreleased
 
 - **The phone app can stop a bot, search the chats and take a key.** While a bot works in a chat or thread, its row has **Stop** at the right, and what was stopped is marked **Stopped**. A search box at the top of **Chat** finds bots and what you and they said; tapping a message opens its chat there, however old it is. A bot that lacks a key shows the same card in the chat and on the task page: fill the key in on the phone, then tap **Tell it to go on**. Needs version 1.0.4 of the app; stop and search also need Bots 0.39.0 or later on the computer. See [Bots on your phone](docs/guide.en.md#bots-on-your-phone).
+- **Fixed: a bot could keep answering on its old model when you changed it after a Harness restart.** If the bot's chat or thread had not been opened yet when you changed the model, as just after a restart, it came back on the old one and stayed there until a new topic. It now comes back on the model you chose. Tasks were not affected.
 
 ## 0.39.0 — 2026-12-26
 

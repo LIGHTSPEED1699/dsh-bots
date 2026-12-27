@@ -491,6 +491,36 @@ test('a thread is refused a new topic, and only messages of the bot\'s own chat 
   env.dispose();
 });
 
+test('a model chosen while a chat and its thread were not loaded runs them once they are; one picked in Harness meanwhile stays', async () => {
+  const env = await forgeChat();
+  const { api, h, forge, home, offer } = env;
+  const { sessionId: thread } = await sendPanel(api, forge, 'why?', offer.id);
+  await h.step(thread, { answer: 'because.' });
+  // Harness restarts: neither conversation is loaded, and each loads on the model it was saved with.
+  const stored = new Map([home, thread].map((id) => [id, h.agentsById.get(id)]));
+  const picked = [];
+  for (const id of stored.keys()) h.agentsById.delete(id);
+  const resolve = h.services.sessionController.resolveAgent;
+  h.services.sessionController.resolveAgent = async (id) => {
+    if (!h.agentsById.has(id) && stored.has(id)) h.agentsById.set(id, { ...stored.get(id), model: { select: (m) => picked.push([id, m.model]), current: () => ({ provider: 'p', model: 'old' }) } });
+    return resolve(id);
+  };
+  const saved = await api.routes.save.post({ bot: { ...api.store.get(forge.id), model: { provider: 'p', model: 'new' } } });
+  assert.equal(saved.error, undefined);
+  assert.deepEqual(picked, []);
+  await sendPanel(api, forge, 'hello again');
+  await sendPanel(api, forge, 'and here?', offer.id);
+  assert.deepEqual(picked, [[home, 'new'], [thread, 'new']]);
+  // Loaded, they are left alone until the bot's model changes.
+  await sendPanel(api, forge, 'one more');
+  await sendPanel(api, forge, 'one more here', offer.id);
+  assert.equal(picked.length, 2);
+  await api.routes.save.post({ bot: { ...api.store.get(forge.id), model: { provider: 'p', model: 'newer' } } });
+  await sendPanel(api, forge, 'and now?');
+  assert.deepEqual(picked.slice(2), [[home, 'newer'], [thread, 'newer']]);
+  env.dispose();
+});
+
 test('a quiet thread is archived, and the next reply brings the same conversation back', async () => {
   let clock = Date.now();
   const env = await forgeChat({ now: () => clock });

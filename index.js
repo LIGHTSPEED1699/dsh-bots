@@ -855,7 +855,10 @@ export function apply(ctx, config, deps = {}) {
     const archived = service(ctx, 'workspaceRegistry')?.archivedSessionIds ?? [];
     if (bot.sessionId && !archived.includes(bot.sessionId)) {
       const found = await controller.resolveAgent(bot.sessionId).catch((error) => ({ error }));
-      if (found && !('error' in found)) return bot.sessionId;
+      if (found && !('error' in found)) {
+        giveModel(found.agent, bot);
+        return bot.sessionId;
+      }
     }
     return createSession(bot);
   }
@@ -884,14 +887,7 @@ export function apply(ctx, config, deps = {}) {
       } catch {
         // A title is cosmetic.
       }
-      const fresh = store.get(bot.id) ?? bot;
-      if (fresh.model) {
-        try {
-          agent.model?.select?.(selectionOf(fresh.model));
-        } catch {
-          // The default model stays.
-        }
-      }
+      giveModel(agent, bot);
     }
     return id;
   }
@@ -913,6 +909,25 @@ export function apply(ctx, config, deps = {}) {
 
   // --- models ----------------------------------------------------------------------------
   const selectionOf = (m) => ({ provider: m.provider, model: m.model, ...(m.reasoningEffort ? { reasoningEffort: m.reasoningEffort } : {}) });
+  /** The model each loaded conversation was last given, by its Agent. */
+  const given = new WeakMap();
+  /**
+   * Put a chat or a thread on its bot's model when it has not been given it since it was loaded: Harness loads a
+   * conversation on the model it was saved with, and the bot's may have changed meanwhile. A model picked for the
+   * conversation in Harness itself stays while it is loaded.
+   */
+  function giveModel(agent, bot) {
+    const { model } = store.get(bot.id) ?? bot;
+    if (!agent || !model) return;
+    const want = JSON.stringify(selectionOf(model));
+    if (given.get(agent) === want) return;
+    try {
+      agent.model?.select?.(selectionOf(model));
+      given.set(agent, want);
+    } catch {
+      // Kept on its current model.
+    }
+  }
   /** The model a bot runs on now: its own choice, its conversation's, else the Harness default. */
   function modelOfBot(bot) {
     if (bot?.model) return selectionOf(bot.model);
@@ -1810,14 +1825,7 @@ export function apply(ctx, config, deps = {}) {
     } catch {
       // A title is cosmetic.
     }
-    const fresh = store.get(bot.id) ?? bot;
-    if (fresh.model) {
-      try {
-        agent.model?.select?.(selectionOf(fresh.model));
-      } catch {
-        // The default model stays.
-      }
-    }
+    giveModel(agent, bot);
   }
   /** A discussion's Session again: taken out of the archive when it was put there. Null when it cannot come back. */
   async function reopenDiscussion(d) {
@@ -1835,6 +1843,8 @@ export function apply(ctx, config, deps = {}) {
     const found = await controller.resolveAgent(d.sessionId).catch((error) => ({ error }));
     if (!found || 'error' in found) return null;
     reconcile(found.agent);
+    const bot = store.get(d.botId);
+    if (bot) giveModel(found.agent, bot);
     return found.agent;
   }
   const opening = new Map();
@@ -5460,7 +5470,9 @@ export function apply(ctx, config, deps = {}) {
     const ids = [bot.sessionId, ...discussions.list({ botId: bot.id, archived: false }).map((d) => d.sessionId), ...open.map((t) => t.sessionId)].filter(Boolean);
     for (const id of ids) {
       try {
-        live?.get?.(id)?.model?.select?.(selectionOf(bot.model));
+        const agent = live?.get?.(id);
+        agent?.model?.select?.(selectionOf(bot.model));
+        if (agent) given.set(agent, JSON.stringify(selectionOf(bot.model)));
       } catch {
         // Kept on its current model.
       }
