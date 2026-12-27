@@ -904,7 +904,7 @@ and Apple, Google or Getui; only your phone can read it ([privacy policy](https:
 (most phones sold in mainland China) get nothing through Google. The app's notification settings (**Notifications** in
 the computer's menu on **Computers**) offer two ways around that:
 
-- **Use Getui**, a third-party push service in China. It starts only after you tap **Agree and use**, and collects the
+- **Use Getui** (from version 1.0.5 of the Android app), a third-party push service in China. It starts only after you tap **Agree and use**, and collects the
   phone's model, system version, carrier, network state and device identifiers; it cannot read the notifications. Nothing
   arrives once the system has stopped the app, until you open it again, so let DSH Bots start by itself and run in the
   background in the phone's settings. You can go back to Google at any time.
