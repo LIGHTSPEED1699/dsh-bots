@@ -15,7 +15,8 @@ import org.json.JSONObject
 
 /**
  * A notification from Bots, as FCM delivers it (a data message from the relay: `e`, the ciphertext, and `s`, which
- * registration): decrypted with the keys the app kept (PushStore) and shown. A tap opens the app at `route`.
+ * registration): decrypted with the keys the app kept (PushStore) and shown. A tap opens the app at `route`. What
+ * comes through Getui instead (GetuiPush.kt) is shown the same way.
  */
 class PushService : FirebaseMessagingService() {
     override fun onNewToken(token: String) {

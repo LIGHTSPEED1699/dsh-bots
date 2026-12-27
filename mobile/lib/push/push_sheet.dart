@@ -6,10 +6,14 @@ import 'package:material_ui/material_ui.dart';
 import '../core/computer.dart';
 import '../l10n/app_localizations.dart';
 import '../state/manage_state.dart';
-import '../state/providers.dart';
+import '../state/providers.dart' hide openLink;
 import '../ui/apps_page.dart';
+import '../ui/chat_widgets.dart' show openLink;
 import 'push.dart';
 import 'push_state.dart';
+
+const kPrivacyUrl = 'https://dshbots.cclsp.top/privacy';
+const kGetuiPrivacyUrl = 'https://docs.getui.com/privacy/';
 
 /// A computer's notifications: on or off, which kinds, how it went, and a test.
 Future<void> showPushSheet(BuildContext context, Computer c) =>
@@ -44,13 +48,44 @@ class _PushSheetState extends ConsumerState<PushSheet> {
     }
   }
 
-  String _outcome(AppLocalizations l, PushState s) => switch (s.on ? s.outcome : 'off') {
+  /// Has [channel] deliver; Getui only once the person has read what it collects and agreed.
+  Future<void> _pick(String channel) async {
+    if (channel == 'getui') {
+      final l = AppLocalizations.of(context);
+      final ok = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: Text(l.pushGetuiTitle),
+          content: SingleChildScrollView(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(l.pushGetuiBody),
+                TextButton(onPressed: () => openLink(kPrivacyUrl), child: Text(l.pushPrivacy)),
+                TextButton(onPressed: () => openLink(kGetuiPrivacyUrl), child: Text(l.pushGetuiPrivacy)),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(l.cancel)),
+            TextButton(key: const Key('push-getui-agree'), onPressed: () => Navigator.pop(ctx, true), child: Text(l.pushGetuiAgree)),
+          ],
+        ),
+      );
+      if (ok != true || !mounted) return;
+    }
+    setState(() => _test = '');
+    await _run(() => ref.read(pushProvider.notifier).setChannel(channel));
+  }
+
+  String _outcome(AppLocalizations l, PushState s, PushChannels via) => switch (s.on ? s.outcome : 'off') {
     'on' => l.pushOn,
     'off' => l.pushOff,
     'later' => l.pushLater,
     'permission' => l.pushPermission,
     'token' => l.pushToken,
-    'nogms' => l.pushNoGms,
+    'nogms' => via.offersGetui ? l.pushNoGmsGetui : l.pushNoGms,
+    'nogetui' => l.pushRelayNoGetui,
     'relay' => l.pushRelay,
     'computer' => l.pushComputer,
     'unsupported' => l.pushUnsupported,
@@ -66,7 +101,8 @@ class _PushSheetState extends ConsumerState<PushSheet> {
     final push = ref.read(pushProvider.notifier);
     final connected = ref.watch(computersProvider).value?.active?.id == _id && ref.watch(connectionProvider).value != null;
     final kindNames = {'asks': l.pushKindAsks, 'tasks': l.pushKindTasks, 'messages': l.pushKindMessages};
-    final outcome = _outcome(l, s);
+    final via = ref.watch(pushChannelsProvider).value ?? const PushChannels();
+    final outcome = _outcome(l, s, via);
     return SafeArea(
       child: SingleChildScrollView(
         padding: const EdgeInsets.only(bottom: 16),
@@ -85,6 +121,14 @@ class _PushSheetState extends ConsumerState<PushSheet> {
               value: s.on,
               onChanged: _busy ? null : (v) => _run(() => push.setOn(_id, v)),
             ),
+            if (s.on && s.outcome == 'nogms' && via.offersGetui)
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton(key: const Key('push-use-getui'), onPressed: _busy ? null : () => _pick('getui'), child: Text(l.pushUseGetui)),
+                ),
+              ),
             // Feishu reaches the phones FCM cannot: once Bots is connected to it, questions and reports go there.
             if (s.on && s.outcome == 'nogms' && connected)
               Padding(
@@ -122,6 +166,24 @@ class _PushSheetState extends ConsumerState<PushSheet> {
                 padding: const EdgeInsets.fromLTRB(24, 4, 24, 8),
                 child: Text(l.pushKindsHint, style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
               ),
+              if (via.offersGetui && via.available.length > 1) ...[
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
+                  child: Text(l.pushVia, style: theme.textTheme.titleSmall),
+                ),
+                RadioGroup<String>(
+                  groupValue: via.channel,
+                  onChanged: (v) {
+                    if (v != null && v != via.channel && !_busy) unawaited(_pick(v));
+                  },
+                  child: Column(
+                    children: [
+                      RadioListTile<String>(key: const Key('push-via-fcm'), value: 'fcm', title: Text(l.pushViaFcm), subtitle: Text(l.pushViaFcmHint)),
+                      RadioListTile<String>(key: const Key('push-via-getui'), value: 'getui', title: Text(l.pushViaGetui), subtitle: Text(l.pushViaGetuiHint)),
+                    ],
+                  ),
+                ),
+              ],
               if (s.outcome == 'on' && connected)
                 ListTile(
                   leading: const Icon(Icons.notifications_active_outlined),

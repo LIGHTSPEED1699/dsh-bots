@@ -1,18 +1,20 @@
 /**
  * The push relay for the DSH Bots app (Bots 0.24). A computer running Bots cannot hold Apple's or Google's push
  * keys, so notifications go through here: to the computer, a phone is a Web Push endpoint (`/w/<id>`) on this relay;
- * what arrives is passed on to APNs (iOS) or FCM (Android) as it is, encrypted for the phone (RFC 8291). The relay
- * never sees what a notification says, keeps no access log, and only checks that the computer posting is the one the
- * phone registered (VAPID, RFC 8292). The same protocol as open-super-agent's relay, plus FCM.
+ * what arrives is passed on to APNs (iOS), FCM (Android) or Getui (Android phones without Google services, when the
+ * person chose it) as it is, encrypted for the phone (RFC 8291). The relay never sees what a notification says, keeps
+ * no access log, and only checks that the computer posting is the one the phone registered (VAPID, RFC 8292). The same
+ * protocol as open-super-agent's relay, plus FCM and Getui.
  *
- *   POST   /v1/endpoints          { platform: 'ios' | 'android', token, env?, vapid } → 201 { id, secret, endpoint }
+ *   POST   /v1/endpoints          { platform: 'ios' | 'android' | 'getui', token, env?, vapid } → 201 { id, secret, endpoint }
  *   PUT    /v1/endpoints/<id>     (Authorization: Bearer <secret>) { token?, env?, vapid? }: a new device token, say
  *   DELETE /v1/endpoints/<id>     (Authorization: Bearer <secret>)
  *   POST   /w/<id>                a Web Push message (aes128gcm, VAPID, TTL, Urgency, Topic) → 201
  *   GET    /healthz
  *   GET    /, /privacy             what DSH Bots is; its privacy policy (pages.mjs)
  *
- * Zero dependencies: node:http2 for APNs, fetch for FCM's HTTP v1 API, node:sqlite for the endpoints.
+ * Zero dependencies: node:http2 for APNs, fetch for FCM's HTTP v1 API and Getui's REST API V2, node:sqlite for the
+ * endpoints.
  */
 import { createHash, createPrivateKey, createPublicKey, randomBytes, sign, timingSafeEqual, verify } from 'node:crypto';
 import { readFileSync, mkdirSync } from 'node:fs';
@@ -33,6 +35,12 @@ export const STALE_MS = 90 * 86400_000;
 
 const APNS_HOSTS = { production: 'https://api.push.apple.com', sandbox: 'https://api.sandbox.push.apple.com' };
 const FCM_SCOPE = 'https://www.googleapis.com/auth/firebase.messaging';
+const PLATFORMS = ['ios', 'android', 'getui'];
+/** Who delivers to each platform, as errors and `/healthz` name it. */
+const VIA = { ios: 'apns', android: 'fcm', getui: 'getui' };
+/** Getui's limits: characters in a pass-through message, and how long it waits for a phone that is offline. */
+export const GETUI_MAX = 3072;
+const GETUI_MAX_TTL = 3 * 86400;
 
 const b64u = (buf) => Buffer.from(buf).toString('base64url');
 const unb64u = (s) => (typeof s === 'string' && /^[A-Za-z0-9_-]+={0,2}$/.test(s) ? Buffer.from(s, 'base64url') : null);
@@ -243,6 +251,79 @@ function createFcm({ serviceAccountFile, sendUrl, tokenUrl, fetch, now }) {
   };
 }
 
+/**
+ * Getui's REST API V2 (docs.getui.com/getui/server/rest_v2): a token from the app's key and master secret, kept until
+ * shortly before it ends (at most 100 logins a minute, so pushes at the same time share one), and one
+ * pass-through message per push, which the app decrypts and shows.
+ */
+function createGetui({ appId, appKey, masterSecret, baseUrl = 'https://restapi.getui.com/v2', fetch, now }) {
+  const ready = Boolean(appId && appKey && masterSecret);
+  const base = `${baseUrl}/${appId}`;
+  let access = { value: '', until: 0 };
+  let refreshing = null;
+  const post = async (path, body, headers = {}) => {
+    const r = await fetch(`${base}${path}`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json;charset=utf-8', ...headers },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(15_000),
+    });
+    return { status: r.status, body: (await r.json().catch(() => null)) ?? {} };
+  };
+  async function login() {
+    const timestamp = String(now());
+    const sign = createHash('sha256').update(`${appKey}${timestamp}${masterSecret}`).digest('hex');
+    const { status, body } = await post('/auth', { sign, timestamp, appkey: appKey });
+    if (body.code !== 0 || !body.data?.token) throw new Error(`auth ${body.code ?? status}`);
+    access = { value: body.data.token, until: Math.max(now() + 60_000, (Number(body.data.expire_time) || now() + 3600_000) - 10 * 60_000) };
+    return access.value;
+  }
+  /** `stale`: a token Getui just refused; one that is newer already is used as it is. */
+  const token = (stale) => {
+    if (access.value && access.value !== stale && now() < access.until) return access.value;
+    return (refreshing ??= login().finally(() => (refreshing = null)));
+  };
+  return {
+    ready,
+    async send(cid, data, { ttl }) {
+      if (!ready) return { status: 502, reason: 'not configured' };
+      const transmission = JSON.stringify(data);
+      if (transmission.length > GETUI_MAX) return { status: 413, reason: 'payload too large for getui' };
+      const message = {
+        request_id: randomBytes(16).toString('hex'),
+        audience: { cid: [cid] },
+        settings: { ttl: ttl > 0 ? Math.min(ttl, GETUI_MAX_TTL) * 1000 : -1 },
+        push_message: { transmission },
+      };
+      let stale;
+      for (let attempt = 0; attempt < 2; attempt += 1) {
+        let r;
+        try {
+          const t = await token(stale);
+          r = await post('/push/single/cid', message, { token: t });
+          if (r.body.code === 10001 && attempt === 0) {
+            stale = t;
+            continue;
+          }
+        } catch (error) {
+          return { status: 502, reason: String(error?.message ?? error).slice(0, 80) };
+        }
+        const { code, msg = '', data: tasks } = r.body;
+        if (code === 0) {
+          // `successed_ignore`: not seen for 90 days, so Getui did not send it. Its id still works once it is back.
+          const result = Object.values(tasks ?? {})[0]?.[cid] ?? '';
+          return result === 'successed_ignore' ? { status: 502, reason: 'the phone has been away for 90 days' } : { status: 200, reason: '' };
+        }
+        // An id that is not (or no longer) one of this app's; other bad parameters have the same code.
+        if (code === 20001 && /target user is invalid/i.test(msg)) return { status: 410, reason: 'target user is invalid' };
+        const busy = code === 10003 || code === 10005 || code === 30009 || r.status === 429;
+        return { status: busy ? 429 : 502, reason: `${code ?? r.status} ${String(msg).slice(0, 80)}`.trim() };
+      }
+      return { status: 502, reason: 'token rejected' };
+    },
+  };
+}
+
 function readBody(req, limit) {
   return new Promise((resolve) => {
     const chunks = [];
@@ -258,10 +339,11 @@ function readBody(req, limit) {
 
 /**
  * The relay's request handler. `origin`: its public address (the VAPID audience, and the endpoints it hands out);
- * `db`: the SQLite file (or ':memory:'); `apns` and `fcm`: their keys (either may be missing: that platform then
- * answers 502). Tests pass `apns.hosts`, `fcm.sendUrl` and `fcm.tokenUrl` pointing at fakes.
+ * `db`: the SQLite file (or ':memory:'); `apns`, `fcm` and `getui`: their keys. Without APNs' or FCM's, that platform
+ * answers 502; without Getui's, a phone that asks for it is refused when it registers (the app then says so). Tests
+ * pass `apns.hosts`, `fcm.sendUrl`, `fcm.tokenUrl` and `getui.baseUrl` pointing at fakes.
  */
-export function createRelay({ origin, db = ':memory:', apns = {}, fcm = {}, now = () => Date.now(), fetch = globalThis.fetch, logger = console } = {}) {
+export function createRelay({ origin, db = ':memory:', apns = {}, fcm = {}, getui = {}, now = () => Date.now(), fetch = globalThis.fetch, logger = console } = {}) {
   origin = String(origin ?? '').replace(/\/+$/, '');
   if (db !== ':memory:') mkdirSync(dirname(db), { recursive: true });
   const sql = new DatabaseSync(db);
@@ -281,6 +363,7 @@ export function createRelay({ origin, db = ':memory:', apns = {}, fcm = {}, now 
   const limit = createLimiter(now);
   const apnsClient = createApns({ ...apns, topic: apns.topic ?? 'com.kadaliao.dshbots', now });
   const fcmClient = createFcm({ ...fcm, fetch, now });
+  const getuiClient = createGetui({ ...getui, fetch, now });
   const topic = apns.topic ?? 'com.kadaliao.dshbots';
 
   const send = (res, status, body, headers = {}) => {
@@ -300,8 +383,9 @@ export function createRelay({ origin, db = ':memory:', apns = {}, fcm = {}, now 
     const out = {};
     if ('token' in d || need.includes('token')) {
       const t = String(d.token ?? '').trim();
-      if (platform === 'android' ? !/^[A-Za-z0-9_:-]{20,4096}$/.test(t) : !/^[0-9a-f]{64,200}$/i.test(t)) return 'bad device token';
-      out.token = platform === 'android' ? t : t.toLowerCase();
+      const shape = { ios: /^[0-9a-f]{64,200}$/i, android: /^[A-Za-z0-9_:-]{20,4096}$/, getui: /^[A-Za-z0-9]{16,64}$/ }[platform];
+      if (!shape.test(t)) return 'bad device token';
+      out.token = platform === 'ios' ? t.toLowerCase() : t;
     }
     if (platform === 'ios' && ('env' in d || need.includes('env'))) {
       if (!APNS_HOSTS[d.env]) return 'env must be production or sandbox';
@@ -333,14 +417,15 @@ export function createRelay({ origin, db = ':memory:', apns = {}, fcm = {}, now 
     if (!limit(`reg:${ipOf(req)}`, REG_PER_MINUTE, REG_PER_DAY)) return err(res, 429, 'too many registrations');
     const d = json((await readBody(req, 8192)) ?? Buffer.alloc(0));
     const platform = d?.platform === undefined ? 'ios' : d.platform;
-    if (platform !== 'ios' && platform !== 'android') return err(res, 400, 'platform must be ios or android');
+    if (!PLATFORMS.includes(platform)) return err(res, 400, 'platform must be ios, android or getui');
+    if (platform === 'getui' && !getuiClient.ready) return err(res, 400, 'this relay has no getui');
     const f = fields(d, platform, platform === 'ios' ? ['token', 'env', 'vapid'] : ['token', 'vapid']);
     if (typeof f === 'string') return err(res, 400, f);
     if (q.count.get(f.token).n >= MAX_PER_TOKEN) return err(res, 429, 'too many endpoints for this device');
     q.stale.run(now() - STALE_MS);
     const id = b64u(randomBytes(16));
     const secret = b64u(randomBytes(32));
-    q.insert.run(id, hash(secret), platform, f.token, f.env ?? 'fcm', f.vapid, now());
+    q.insert.run(id, hash(secret), platform, f.token, f.env ?? VIA[platform], f.vapid, now());
     send(res, 201, { id, secret, endpoint: `${origin}/w/${id}` });
   }
 
@@ -383,6 +468,8 @@ export function createRelay({ origin, db = ':memory:', apns = {}, fcm = {}, now 
     let r;
     if (row.platform === 'android') {
       r = await fcmClient.send(row.token, { e: body.toString('base64'), s: id }, { ttl, high: !low, collapse });
+    } else if (row.platform === 'getui') {
+      r = await getuiClient.send(row.token, { e: body.toString('base64'), s: id }, { ttl });
     } else {
       const payload = JSON.stringify({ aps: { alert: { 'loc-key': 'PUSH_PLACEHOLDER' }, 'mutable-content': 1, sound: 'default' }, e: body.toString('base64'), s: id });
       const headers = {
@@ -412,7 +499,7 @@ export function createRelay({ origin, db = ':memory:', apns = {}, fcm = {}, now 
     q.fail.run(id);
     if (r.status === 413 || r.status === 429) return err(res, r.status, r.reason);
     logger?.warn?.(`relay: ${row.platform} ${r.status} ${r.reason}`);
-    return err(res, 502, `${row.platform === 'android' ? 'fcm' : 'apns'} ${r.status} ${r.reason}`.trim());
+    return err(res, 502, `${VIA[row.platform]} ${r.status} ${r.reason}`.trim());
   }
 
   async function handler(req, res) {
@@ -420,7 +507,7 @@ export function createRelay({ origin, db = ':memory:', apns = {}, fcm = {}, now 
       const url = new URL(req.url ?? '/', 'http://relay');
       const path = url.pathname;
       const m = /^\/(v1\/endpoints|w)\/([A-Za-z0-9_-]{1,64})$/.exec(path);
-      if (path === '/healthz' && req.method === 'GET') return send(res, 200, { ok: true, apns: apnsClient.ready, fcm: fcmClient.ready });
+      if (path === '/healthz' && req.method === 'GET') return send(res, 200, { ok: true, apns: apnsClient.ready, fcm: fcmClient.ready, getui: getuiClient.ready });
       if ((path === '/' || path === '/privacy') && (req.method === 'GET' || req.method === 'HEAD')) {
         res.writeHead(200, {
           'content-type': 'text/html; charset=utf-8',

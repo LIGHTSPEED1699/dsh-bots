@@ -53,8 +53,13 @@ class FakeNative implements NativePush {
   Future<String> permission() async => perm;
   @override
   Future<bool> requestPermission() async => (perm = 'granted') == 'granted';
+  PushChannels via = const PushChannels();
   @override
-  Future<({String token, String env})?> token() async => (token: tok, env: 'sandbox');
+  Future<PushChannels> channels() async => via;
+  @override
+  Future<void> setChannel(String channel) async => via = PushChannels(channel: channel, available: via.available);
+  @override
+  Future<({String token, String env})?> token() async => via.getui ? (token: 'e3f004e873f9a5d9e2e006c4a9ca2f5f', env: 'getui') : (token: tok, env: 'sandbox');
   @override
   Future<void> saveKeys(String id, String computerId, PushKeys keys) async => saved[id] = keys;
   @override
@@ -112,6 +117,7 @@ void main() {
       relay = MockClient((req) async {
         calls.add(req);
         if (req.url.host == 'down.test') throw http.ClientException('connection refused');
+        if (req.url.host == 'old.test' && req.body.contains('"getui"')) return http.Response('{"detail":"platform must be ios or android"}', 400);
         if (req.method == 'POST') {
           n++;
           return http.Response(jsonEncode({'id': 'ep$n', 'secret': 'sec$n', 'endpoint': '${req.url.origin}/w/ep$n'}), 201);
@@ -161,6 +167,37 @@ void main() {
       final moved = (await r.enable('c1', api, name: 'iPhone', lang: 'en'))!;
       expect(moved.relay, 'https://other.test');
       expect(calls.any((c) => c.method == 'DELETE' && c.url.toString() == 'https://relay.test/v1/endpoints/ep2'), isTrue);
+    });
+
+    test('Getui picked on an Android phone: registered anew with it, the old registration gone everywhere, and back', () async {
+      final native = FakeNative()
+        ..platform = 'android'
+        ..via = const PushChannels(channel: 'fcm', available: ['fcm', 'getui']);
+      final r = PushRegistrar(native: native, secrets: MemoryStore(), client: relay);
+      final api = FakeApi();
+      await r.enable('c1', api, name: 'Android', lang: 'zh');
+      expect(jsonDecode(calls.single.body), {'platform': 'android', 'token': 'ab' * 32, 'vapid': 'BVAPID'});
+      await native.setChannel('getui');
+      final reg = (await r.enable('c1', api, name: 'Android', lang: 'zh'))!;
+      expect((reg.platform, reg.env, reg.id), ('getui', 'getui', 'ep2'));
+      expect(calls.map((c) => c.method), ['POST', 'DELETE', 'POST']);
+      expect(calls[1].url.path, '/v1/endpoints/ep1');
+      expect(jsonDecode(calls.last.body), {'platform': 'getui', 'token': 'e3f004e873f9a5d9e2e006c4a9ca2f5f', 'vapid': 'BVAPID'});
+      expect(native.saved.keys, ['ep2']);
+      // The computer forgets the old endpoint too: nothing comes twice.
+      expect(api.posts.map((p) => (p.$1, p.$2['endpoint'])), [
+        ('mobile/push/subscribe', 'https://relay.test/w/ep1'),
+        ('mobile/push/unsubscribe', 'https://relay.test/w/ep1'),
+        ('mobile/push/subscribe', 'https://relay.test/w/ep2'),
+      ]);
+      // The next connection changes nothing at the relay; going back to Google registers with FCM again.
+      await r.enable('c1', api, name: 'Android', lang: 'zh');
+      expect(calls.length, 3);
+      await native.setChannel('fcm');
+      expect((await r.enable('c1', api, name: 'Android', lang: 'zh'))!.platform, 'android');
+      // A relay that does not deliver through Getui says no; the app can tell that from a relay that is down.
+      await native.setChannel('getui');
+      await expectLater(r.enable('c2', FakeApi(relay: 'https://old.test'), name: 'Android', lang: 'zh'), throwsA(isA<PushException>().having((e) => e.code, 'code', 'nogetui')));
     });
 
     test('no permission, an older Bots, and turning it off', () async {

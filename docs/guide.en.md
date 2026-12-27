@@ -899,10 +899,17 @@ One app holds several computers; switching computers switches everything with it
 **Notifications**: once you turn them on in the app, your phone hears when a bot asks you something, wants a tool
 approved, a task fails or stalls, or a bot answers you in the panel's chat. Nothing is sent while you are at the
 computer using the panel. Each one is encrypted on your computer and goes through the push relay `dshbots.cclsp.top`
-and Apple or Google; only your phone can read it ([privacy policy](https://dshbots.cclsp.top/privacy)).
+and Apple, Google or Getui; only your phone can read it ([privacy policy](https://dshbots.cclsp.top/privacy)).
 **Settings → Phone** lists the phones that get notifications and sends a test. Android phones without Google services
-(most phones sold in mainland China) get no system notifications; the app suggests connecting Bots to
-[Feishu](#feishu--lark) instead, which then brings the questions, approvals and reports.
+(most phones sold in mainland China) get nothing through Google. The app's notification settings (**Notifications** in
+the computer's menu on **Computers**) offer two ways around that:
+
+- **Use Getui**, a third-party push service in China. It starts only after you tap **Agree and use**, and collects the
+  phone's model, system version, carrier, network state and device identifiers; it cannot read the notifications. Nothing
+  arrives once the system has stopped the app, until you open it again, so let DSH Bots start by itself and run in the
+  background in the phone's settings. You can go back to Google at any time.
+- **Use [Feishu](#feishu--lark)**, which then brings the questions, approvals and reports, also while the app is not
+  running.
 
 **Updates (Android only)**: because the Android build is distributed outside app stores, it checks GitHub Releases for a
 newer `app-v*` APK on launch (at most once a day, quietly on network failure), and you can tap **Check for updates**
@@ -1351,8 +1358,8 @@ Connections tab turns it back on.
   people's words, unpaired ones too, and they go to the bots' model with the request and are kept with its task,
   and, like the other chat apps, for the images and files in a paired person's message to the bot and in the messages it points at (in Slack only its own); the files are saved in the shared workspace under `chat-files/`), the GitHub API with GitHub Issues (reading the
   watched repositories' labelled issues and comments, and posting the bots' answers as comments), and, with phone
-  notifications on, the push relay `dshbots.cclsp.top`, which hands the encrypted notifications to Apple or Google
-  (the relay and they see only ciphertext), and the Android phone app querying GitHub for its own public releases and
+  notifications on, the push relay `dshbots.cclsp.top`, which hands the encrypted notifications to Apple, Google or, if
+  you picked it in the Android app, Getui (the relay and they see only ciphertext), and the Android phone app querying GitHub for its own public releases and
   downloading the APK after you confirm (without sending account, computer, or conversation data).
 - The port for phones (`127.0.0.1:7878` by default) listens on the loopback address only, so a phone reaches it
   forwarded over SSH; with **Direct via QR** on, it also listens over HTTPS on private LAN addresses (with a

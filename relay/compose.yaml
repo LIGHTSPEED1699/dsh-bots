@@ -14,7 +14,7 @@ services:
       APNS_KEY_FILE: /state/AuthKey.p8
       APNS_TOPIC: com.kadaliao.dshbots
       FCM_SERVICE_ACCOUNT: /state/firebase.json
-    env_file: /opt/dshbots-relay/env   # APNS_KEY_ID, APNS_TEAM_ID
+    env_file: /opt/dshbots-relay/env   # APNS_KEY_ID, APNS_TEAM_ID, GETUI_APP_ID, GETUI_APP_KEY, GETUI_MASTER_SECRET
     volumes:
       - ./:/relay:ro
       - /opt/dshbots-relay:/state

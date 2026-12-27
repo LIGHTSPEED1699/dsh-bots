@@ -3685,6 +3685,49 @@ class AppLocalizationsEn extends AppLocalizations {
   String get pushUseFeishu => 'Use Feishu';
 
   @override
+  String get pushNoGmsGetui =>
+      'This phone has no Google Play services, so Google\'s notifications cannot reach it (as on most Android phones sold in China). Use Getui instead, or connect Bots to Feishu, which reminds you there even when this app is not running.';
+
+  @override
+  String get pushUseGetui => 'Use Getui';
+
+  @override
+  String get pushVia => 'Delivered by';
+
+  @override
+  String get pushViaFcm => 'Google (FCM)';
+
+  @override
+  String get pushViaFcmHint => 'Needs Google Play services on the phone';
+
+  @override
+  String get pushViaGetui => 'Getui';
+
+  @override
+  String get pushViaGetuiHint =>
+      'Works without Google services. Nothing arrives once the system has stopped the app: let DSH Bots start by itself and run in the background in the phone\'s settings.';
+
+  @override
+  String get pushGetuiTitle => 'Get notifications through Getui?';
+
+  @override
+  String get pushGetuiBody =>
+      'Getui is a third-party push service in China. If you agree, the app starts Getui\'s SDK, which collects this phone\'s brand and model, system version, carrier, network state and device identifiers (OAID, Android ID) to deliver notifications to it. The app gives it no permission to read the IMEI, your location or your installed apps.\n\nWhat notifications say stays encrypted; Getui cannot read it.\n\nOnce the system has stopped the app, notifications wait until you open it again.\n\nYou can go back to Google at any time; Getui\'s SDK is then turned off.';
+
+  @override
+  String get pushPrivacy => 'DSH Bots privacy policy';
+
+  @override
+  String get pushGetuiPrivacy => 'Getui\'s privacy policy (Chinese)';
+
+  @override
+  String get pushGetuiAgree => 'Agree and use';
+
+  @override
+  String get pushRelayNoGetui =>
+      'The push relay this computer uses does not deliver through Getui. Update or configure the relay, or go back to Google.';
+
+  @override
   String get updateCheck => 'Check for updates';
 
   @override

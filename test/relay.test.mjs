@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createECDH, generateKeyPairSync, randomBytes, verify, createPublicKey } from 'node:crypto';
+import { createECDH, createHash, generateKeyPairSync, randomBytes, verify, createPublicKey } from 'node:crypto';
 import { createServer } from 'node:http';
 import http2 from 'node:http2';
 import { mkdtempSync, writeFileSync, readFileSync, statSync } from 'node:fs';
@@ -20,7 +20,7 @@ function phone() {
   return { priv: ecdh.getPrivateKey(), keys: { p256dh: b64u(ecdh.getPublicKey()), auth: b64u(auth) } };
 }
 
-async function world() {
+async function world({ withGetui = true } = {}) {
   const tmp = mkdtempSync(join(tmpdir(), 'relay-'));
   // Apple: a fake APNs over cleartext HTTP/2 that answers as `apnsAnswer` says.
   const apnsKey = generateKeyPairSync('ec', { namedCurve: 'P-256' });
@@ -67,6 +67,27 @@ async function world() {
   });
   const gp = await listen(google);
   writeFileSync(join(tmp, 'sa.json'), JSON.stringify({ client_email: 'relay@p.iam.gserviceaccount.com', private_key: fcmKey.privateKey.export({ type: 'pkcs8', format: 'pem' }), project_id: 'p', token_uri: `http://127.0.0.1:${gp}/token` }));
+  // Getui: a fake of its REST API V2 (`/v2/<appId>/auth` and `/push/single/cid`).
+  const getui = { seen: [], logins: 0, answer: null };
+  const fakeGetui = createServer((req, res) => {
+    const chunks = [];
+    req.on('data', (c) => chunks.push(c));
+    req.on('end', () => {
+      const body = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+      const reply = (status, json) => (res.writeHead(status, { 'content-type': 'application/json' }), res.end(JSON.stringify(json)));
+      if (req.url === '/v2/gt-app/auth') {
+        const good = body.appkey === 'gt-key' && body.sign === createHash('sha256').update(`gt-key${body.timestamp}gt-master`).digest('hex');
+        if (!good) return reply(400, { code: 20001, msg: 'sign is invalid' });
+        getui.logins += 1;
+        return reply(200, { code: 0, msg: 'success', data: { token: `gt-token-${getui.logins}`, expire_time: String(Date.now() + 86400_000) } });
+      }
+      getui.seen.push({ url: req.url, token: req.headers.token, body });
+      const cid = body.audience.cid[0];
+      const [status, json] = getui.answer?.(req, cid) ?? [200, { code: 0, msg: 'success', data: { task1: { [cid]: 'successed_online' } } }];
+      reply(status, json);
+    });
+  });
+  const tp = await listen(fakeGetui);
   // The relay.
   let relay;
   const server = createServer((req, res) => relay.handler(req, res));
@@ -77,25 +98,27 @@ async function world() {
     db: join(tmp, 'data', 'relay.db'),
     apns: { keyFile: join(tmp, 'AuthKey.p8'), keyId: 'KEY1234567', teamId: 'TEAM123456', topic: 'com.kadaliao.dshbots', hosts: { production: `http://127.0.0.1:${pp}`, sandbox: `http://127.0.0.1:${sp}` } },
     fcm: { serviceAccountFile: join(tmp, 'sa.json'), sendUrl: `http://127.0.0.1:${gp}/send` },
+    getui: withGetui ? { appId: 'gt-app', appKey: 'gt-key', masterSecret: 'gt-master', baseUrl: `http://127.0.0.1:${tp}/v2` } : {},
     logger: quiet,
   });
   const call = (method, path, body, headers = {}) =>
     fetch(`${origin}${path}`, { method, headers: { 'content-type': 'application/json', ...headers }, body: body === undefined ? undefined : typeof body === 'string' || Buffer.isBuffer(body) ? body : JSON.stringify(body) });
   const close = () => {
     relay.close();
-    for (const s of [server, google, prod, sand]) s.close();
+    for (const s of [server, google, fakeGetui, prod, sand]) s.close();
   };
-  return { tmp, origin, call, apnsSeen, apnsAnswer, apnsKey, fcmSeen, fcmAnswer, close };
+  return { tmp, origin, call, apnsSeen, apnsAnswer, apnsKey, fcmSeen, fcmAnswer, getui, close };
 }
 
 test('the relay passes a push from Bots on to APNs, encrypted, and the phone reads it', async () => {
   const w = await world();
   try {
-    assert.deepEqual(await (await w.call('GET', '/healthz')).json(), { ok: true, apns: true, fcm: true });
+    assert.deepEqual(await (await w.call('GET', '/healthz')).json(), { ok: true, apns: true, fcm: true, getui: true });
     const privacy = await w.call('GET', '/privacy');
     assert.match(privacy.headers.get('content-type'), /^text\/html/);
     const privacyHtml = await privacy.text();
     assert.match(privacyHtml, /隐私政策[\s\S]*Privacy Policy/);
+    assert.match(privacyHtml, /个推（仅 Android，由你选择）[\s\S]*docs\.getui\.com\/privacy[\s\S]*Getui \(Android only, if you choose it\)/);
     assert.match(privacyHtml, /检查更新（仅 Android）[\s\S]*api\.github\.com[\s\S]*Update checks \(Android only\)/);
     // The computer: its key; the phone registers with the relay for it.
     const push = createPush({ dir: join(w.tmp, 'bots'), allowHttp: true, logger: quiet });
@@ -178,6 +201,81 @@ test('the relay passes a push on to FCM for an Android phone', async () => {
   }
 });
 
+test('the relay passes a push on to Getui for an Android phone that chose it', async () => {
+  const w = await world();
+  try {
+    const push = createPush({ dir: join(w.tmp, 'bots'), allowHttp: true, logger: quiet });
+    const vapid = push.info().vapid;
+    const cid = 'e3f004e873f9a5d9e2e006c4a9ca2f5f';
+    const r = await (await w.call('POST', '/v1/endpoints', { platform: 'getui', token: cid, vapid })).json();
+    const p = phone();
+    push.subscribe({ endpoint: r.endpoint, keys: p.keys, lang: 'zh' });
+    const note = { title: 'Atlas 在问你', body: '部署到哪台机器？', kind: 'ask' };
+    assert.equal(await push.send({ kind: 'asks', ttl: 7 * 86400, payload: () => note }), 1);
+    const seen = w.getui.seen.at(-1);
+    assert.equal(seen.url, '/v2/gt-app/push/single/cid');
+    assert.equal(seen.token, 'gt-token-1');
+    assert.deepEqual(seen.body.audience, { cid: [cid] });
+    assert.match(seen.body.request_id, /^[0-9a-f]{32}$/);
+    assert.equal(seen.body.settings.ttl, 3 * 86400_000, 'in milliseconds, at most the three days Getui keeps one');
+    // Only a pass-through message (Getui shows nothing itself), and only ciphertext in it.
+    assert.deepEqual(Object.keys(seen.body.push_message), ['transmission']);
+    assert.doesNotMatch(JSON.stringify(seen.body), /Atlas|部署/);
+    const { e, s } = JSON.parse(seen.body.push_message.transmission);
+    assert.equal(s, r.id);
+    assert.deepEqual(JSON.parse(decrypt(Buffer.from(e, 'base64'), p.priv, p.keys.auth)), note);
+
+    // One login serves many pushes; a token Getui no longer takes is replaced once, also when pushes come together.
+    await push.send({ kind: 'asks', payload: () => note });
+    assert.equal(w.getui.logins, 1);
+    w.getui.answer = (req) => (req.headers.token === 'gt-token-1' ? [401, { code: 10001, msg: 'token is invalid' }] : null);
+    assert.deepEqual(await Promise.all([1, 2, 3].map(() => push.send({ kind: 'asks', payload: () => note }))), [1, 1, 1]);
+    assert.equal(w.getui.logins, 2);
+
+    // The longest notification Bots makes fits; one over Getui's limit is refused here, not by Getui.
+    w.getui.answer = null;
+    const long = { title: '标'.repeat(120), body: '内'.repeat(200), kind: 'message', bot: 'b'.repeat(80), msg: 'm'.repeat(80), topic: 't'.repeat(80), badge: 99 };
+    assert.equal(await push.send({ kind: 'messages', payload: () => long }), 1);
+    const before = w.getui.seen.length;
+    const headers = { authorization: vapidAuthorization(r.endpoint, loadVapid(join(w.tmp, 'bots', 'push-key.pem'))), 'content-encoding': 'aes128gcm', ttl: '60' };
+    assert.equal((await w.call('POST', `/w/${r.id}`, encrypt(Buffer.alloc(2400), p.keys.p256dh, p.keys.auth), headers)).status, 413);
+    assert.equal(w.getui.seen.length, before);
+    // No waiting for a phone that is offline.
+    await w.call('POST', `/w/${r.id}`, encrypt(Buffer.from('{}'), p.keys.p256dh, p.keys.auth), { ...headers, ttl: '0' });
+    assert.equal(w.getui.seen.at(-1).body.settings.ttl, -1);
+
+    // Away for 90 days, a bad parameter, out of quota: failures, and the phone stays registered.
+    for (const [answer, status] of [
+      [() => [200, { code: 0, data: { t: { [cid]: 'successed_ignore' } } }], 502],
+      [() => [400, { code: 20001, msg: 'transmission is invalid' }], 502],
+      [() => [403, { code: 30009, msg: 'over the daily limit' }], 429],
+    ]) {
+      w.getui.answer = answer;
+      assert.equal((await w.call('POST', `/w/${r.id}`, encrypt(Buffer.from('{}'), p.keys.p256dh, p.keys.auth), headers)).status, status);
+    }
+    // Getui no longer knows the id: the relay forgets the phone, and so does the computer.
+    w.getui.answer = () => [400, { code: 20001, msg: 'target user is invalid' }];
+    await push.send({ kind: 'asks', payload: () => note });
+    assert.equal(push.count, 0);
+  } finally {
+    w.close();
+  }
+});
+
+test('a relay without Getui says so when a phone asks for it, and serves the others', async () => {
+  const w = await world({ withGetui: false });
+  try {
+    const { vapid } = createPush({ dir: join(w.tmp, 'bots'), allowHttp: true, logger: quiet }).info();
+    assert.equal((await (await w.call('GET', '/healthz')).json()).getui, false);
+    const r = await w.call('POST', '/v1/endpoints', { platform: 'getui', token: 'e3f004e873f9a5d9e2e006c4a9ca2f5f', vapid });
+    assert.equal(r.status, 400);
+    assert.deepEqual(await r.json(), { detail: 'this relay has no getui' });
+    assert.equal((await w.call('POST', '/v1/endpoints', { platform: 'ios', token: 'ab'.repeat(32), env: 'sandbox', vapid })).status, 201);
+  } finally {
+    w.close();
+  }
+});
+
 test('the relay checks who posts, what, and how much', async () => {
   const w = await world();
   try {
@@ -189,6 +287,7 @@ test('the relay checks who posts, what, and how much', async () => {
       { token: 'ab'.repeat(32), env: 'sandbox', vapid: 'nope' },
       { platform: 'windows', token: 'ab'.repeat(32), vapid: vapid.publicKey },
       { platform: 'android', token: 'has spaces in it and is long enough', vapid: vapid.publicKey },
+      { platform: 'getui', token: 'not:a-client-id-of-getui', vapid: vapid.publicKey },
     ]) {
       assert.equal((await w.call('POST', '/v1/endpoints', bad)).status, 400, JSON.stringify(bad));
     }
