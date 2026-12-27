@@ -1,5 +1,7 @@
 # The public relay on rn: `docker compose -f relay/compose.yaml up -d` from a checkout in /opt/dshbots-relay/src.
 # Secrets and the database live outside the checkout, in /opt/dshbots-relay (AuthKey.p8, firebase.json, data/).
+# The name keeps `up` on the running relay: without it, compose would name the project after this folder and start another.
+name: dshbots-relay
 services:
   relay:
     image: node:24-alpine
