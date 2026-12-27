@@ -20,6 +20,9 @@ class FakeApi extends BotsApi {
   FakeApi(this.state);
 
   Map<String, Object?> state;
+
+  /// The Bots it says it is.
+  String botsVersion = '0.24.0';
   final calls = <String>[];
 
   /// Answers to other GETs, by path (query included) or by path without its query.
@@ -79,7 +82,7 @@ class FakeLink implements Link {
   @override
   final FakeApi api;
   @override
-  Hello get hello => const Hello(apiVersion: 1, botsVersion: '0.24.0', hostName: 'mac-mini', via: 'tailscale');
+  Hello get hello => Hello(apiVersion: 1, botsVersion: api.botsVersion, hostName: 'mac-mini', via: 'tailscale');
   @override
   bool get isPaired => true;
   @override
@@ -160,10 +163,10 @@ class FakePush implements NativePush {
   Stream<Map<String, String>> taps() => tapped.stream;
 }
 
-Future<FakeApi> openApp(WidgetTester tester, {NativePush? push}) async {
+Future<FakeApi> openApp(WidgetTester tester, {NativePush? push, String botsVersion = '0.24.0'}) async {
   const c = Computer(id: 'c1', name: 'Mac mini', kind: ComputerKind.tailscale, host: '100.1.2.3', port: 7878);
   final m = await storeWith([c]);
-  final api = FakeApi(sampleState());
+  final api = FakeApi(sampleState())..botsVersion = botsVersion;
   // A phone's screen.
   tester.view.physicalSize = const Size(1179, 2556);
   tester.view.devicePixelRatio = 3;

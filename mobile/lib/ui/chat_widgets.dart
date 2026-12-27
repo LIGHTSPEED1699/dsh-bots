@@ -18,6 +18,7 @@ import '../core/api.dart';
 import '../core/chat_logic.dart';
 import '../core/clock.dart';
 import '../core/display.dart';
+import '../core/json.dart';
 import '../core/models.dart';
 import '../core/tasks.dart';
 import '../core/timeline.dart';
@@ -28,6 +29,7 @@ import 'avatar.dart';
 import 'board_widgets.dart';
 import 'file_preview.dart';
 import 'image_viewer.dart';
+import 'key_card.dart';
 import 'link_image.dart';
 import 'task_page.dart';
 
@@ -806,7 +808,7 @@ class _TickingState extends State<Ticking> {
 /// The working row at the end of a chat or on a task: the bot, what it does now and for how long, then the step and
 /// the turn's time so far. Without an activity yet it says the bot works.
 class WorkingRow extends ConsumerWidget {
-  const WorkingRow({super.key, this.bot, this.activity, this.label});
+  const WorkingRow({super.key, this.bot, this.activity, this.label, this.stop});
 
   final Bot? bot;
   final Activity? activity;
@@ -814,15 +816,21 @@ class WorkingRow extends ConsumerWidget {
   /// Instead of the activity's words (a thread replying).
   final String? label;
 
+  /// What its button ends: the bot's own turn, or its answer in the thread `topic`. Null: no button (a task is stopped
+  /// on its own page).
+  final ({String bot, String topic})? stop;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l = AppLocalizations.of(context);
     final cs = Theme.of(context).colorScheme;
     final api = ref.watch(currentLinkProvider)?.api;
+    final target = ref.watch(stopAndSearchProvider) ? stop : null;
     return Ticking(builder: (context) {
       final now = ref.read(botsProvider).hostNow;
       final a = activity;
       final dots = '.' * (1 + (appNow().second % 3));
+      final totalStyle = TextStyle(fontSize: 11.5, color: cs.outline, fontFeatures: const [FontFeature.tabularFigures()]);
       final words = label ?? (a == null ? l.workingPlain : '${activityLine(l, a)} · ${fmtElapsed(l, now - (a.stepAt > 0 ? a.stepAt : now))}');
       final total = a != null && (a.steps > 1 || a.stepAt - a.startedAt > 2000) ? l.liveTotal(a.steps < 1 ? 1 : a.steps, fmtElapsed(l, now - (a.startedAt > 0 ? a.startedAt : now))) : '';
       return Padding(
@@ -831,18 +839,116 @@ class WorkingRow extends ConsumerWidget {
           children: [
             SizedBox(width: 34, child: bot == null ? null : Center(child: BotAvatarView(bot: bot!, api: api, size: 24))),
             const SizedBox(width: 6),
-            if (bot != null) ...[Text(bot!.displayName, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13.5)), const SizedBox(width: 8)],
-            Expanded(
-              child: Text('$words $dots', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13.5, color: cs.primary)),
-            ),
-            if (total.isNotEmpty) ...[
+            if (bot != null) ...[
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 120),
+                child: Text(bot!.displayName, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13.5)),
+              ),
               const SizedBox(width: 8),
-              Text(total, style: TextStyle(fontSize: 11.5, color: cs.outline, fontFeatures: const [FontFeature.tabularFigures()])),
             ],
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                Text('$words $dots', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13.5, color: cs.primary)),
+                // Beside the button there is no room for it on the line.
+                if (target != null && total.isNotEmpty) Text(total, maxLines: 1, overflow: TextOverflow.ellipsis, style: totalStyle),
+              ]),
+            ),
+            if (target == null && total.isNotEmpty) ...[const SizedBox(width: 8), Text(total, style: totalStyle)],
+            if (target != null) StopButton(botId: target.bot, topic: target.topic, turn: activity?.startedAt ?? 0),
           ],
         ),
       );
     });
+  }
+}
+
+/// Ends what a bot does now in its chat, or in the thread [topic] (`turn/stop`). [turn] is when the turn on screen
+/// began: a later one is left alone. Asked, it waits for the turn to end, and comes back when it does not.
+class StopButton extends ConsumerStatefulWidget {
+  const StopButton({super.key, required this.botId, this.topic = '', this.turn = 0});
+
+  final String botId;
+  final String topic;
+  final int turn;
+
+  @override
+  ConsumerState<StopButton> createState() => _StopButtonState();
+}
+
+class _StopButtonState extends ConsumerState<StopButton> {
+  int? _stopping;
+  Timer? _giveUp;
+  Timer? _look;
+
+  @override
+  void dispose() {
+    _giveUp?.cancel();
+    _look?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _stop() async {
+    final l = AppLocalizations.of(context);
+    final cs = Theme.of(context).colorScheme;
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    setState(() => _stopping = widget.turn);
+    _giveUp?.cancel();
+    _giveUp = Timer(const Duration(seconds: 10), () => setState(() => _stopping = null));
+    final (r, why) = await ref.read(botsProvider.notifier).post('turn/stop', {
+      'bot': widget.botId,
+      if (widget.topic.isNotEmpty) 'topic': widget.topic,
+      if (widget.turn > 0) 'turn': widget.turn,
+    });
+    if (!mounted) return;
+    final stopped = why == null && r['stopped'] == true;
+    final queued = jInt(r['queued']);
+    if (why != null) {
+      messenger?.showSnackBar(SnackBar(content: Text(why.isNotEmpty ? why : l.actionFailed), backgroundColor: cs.error));
+    } else if (stopped && queued > 0) {
+      messenger?.showSnackBar(SnackBar(content: Text(queued == 1 ? l.turnStoppedNextOne : l.turnStoppedNext(queued))));
+    }
+    if (!stopped) setState(() => _stopping = null);
+    // The turn ends a moment after: then the row goes, and the chat shows where it stopped.
+    _look?.cancel();
+    _look = Timer(const Duration(milliseconds: 400), () {
+      unawaited(ref.read(botsProvider.notifier).refreshState());
+      unawaited(ref.read(chatProvider(widget.botId).notifier).reload());
+      if (widget.topic.isNotEmpty) unawaited(ref.read(threadProvider((widget.botId, widget.topic)).notifier).reload());
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    final waiting = _stopping == widget.turn;
+    return Tooltip(
+      message: l.turnStopHint,
+      child: TextButton.icon(
+        style: TextButton.styleFrom(visualDensity: VisualDensity.compact, padding: const EdgeInsets.symmetric(horizontal: 10)),
+        onPressed: waiting ? null : () => unawaited(_stop()),
+        icon: const Icon(Icons.stop_circle_outlined, size: 17),
+        label: Text(waiting ? l.turnStopping : l.turnStop),
+      ),
+    );
+  }
+}
+
+/// Where the person stopped the bot.
+class StoppedMark extends StatelessWidget {
+  const StoppedMark({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    final cs = Theme.of(context).colorScheme;
+    return Tooltip(
+      message: l.msgStoppedHint,
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        Icon(Icons.stop_circle_outlined, size: 13, color: cs.outline),
+        const SizedBox(width: 4),
+        Text(l.msgStopped, style: TextStyle(fontSize: 12, color: cs.outline)),
+      ]),
+    );
   }
 }
 
@@ -1013,11 +1119,14 @@ class ThreadBar extends StatelessWidget {
 
 /// What a row of a chat can do: reply (opens or quotes its thread), open a task, send a failed one again.
 class RowActions {
-  const RowActions({this.onReply, this.onQuoteTap, this.onRetry});
+  const RowActions({this.onReply, this.onQuoteTap, this.onRetry, this.onTell});
 
   final void Function(Message m)? onReply;
   final void Function(Message m)? onQuoteTap;
   final void Function(Message m)? onRetry;
+
+  /// Answers a bot that asked for a key, where it asked; true when it went out.
+  final Future<bool> Function(Message m, String text)? onTell;
 }
 
 /// Long-press on a message: reply, copy, open its task or the request the task serves.
@@ -1078,12 +1187,15 @@ Future<void> showMessageMenu(BuildContext context, Message m, RowActions actions
 
 /// One row of a chat as a widget.
 class ChatRowView extends ConsumerWidget {
-  const ChatRowView({super.key, required this.row, required this.botId, required this.actions, this.onOpenThread});
+  const ChatRowView({super.key, required this.row, required this.botId, required this.actions, this.onOpenThread, this.found = false});
 
   final ChatRow row;
   final String botId;
   final RowActions actions;
   final void Function(String rootId)? onOpenThread;
+
+  /// The message a search went to: unfolded, and lit up for a moment.
+  final bool found;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -1096,9 +1208,33 @@ class ChatRowView extends ConsumerWidget {
       MessageRow() => GestureDetector(
           behavior: HitTestBehavior.opaque,
           onLongPress: () => unawaited(showMessageMenu(context, r.m, actions)),
-          child: r.m.mine ? UserMessage(row: r, botId: botId, actions: actions) : BotMessage(row: r, botId: botId, actions: actions),
+          child: _Lit(
+            on: found,
+            child: r.m.mine ? UserMessage(row: r, botId: botId, actions: actions, open: found) : BotMessage(row: r, botId: botId, actions: actions, open: found),
+          ),
         ),
     };
+  }
+}
+
+/// Lights up its child for a moment when [on].
+class _Lit extends StatelessWidget {
+  const _Lit({required this.on, required this.child});
+
+  final bool on;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!on) return child;
+    final color = Theme.of(context).colorScheme.primary;
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0.22, end: 0),
+      duration: const Duration(milliseconds: 2600),
+      curve: Curves.easeInQuad,
+      builder: (context, a, child) => DecoratedBox(decoration: BoxDecoration(color: color.withValues(alpha: a), borderRadius: BorderRadius.circular(12)), child: child),
+      child: child,
+    );
   }
 }
 
@@ -1133,11 +1269,14 @@ class _Link extends StatelessWidget {
 
 /// The person's message, on the right.
 class UserMessage extends ConsumerWidget {
-  const UserMessage({super.key, required this.row, required this.botId, required this.actions});
+  const UserMessage({super.key, required this.row, required this.botId, required this.actions, this.open = false});
 
   final MessageRow row;
   final String botId;
   final RowActions actions;
+
+  /// A long text unfolded from the start.
+  final bool open;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -1197,6 +1336,7 @@ class UserMessage extends ConsumerWidget {
                         Folded(
                           text: m.text,
                           lines: 14,
+                          open: open,
                           toggleColor: cs.onPrimary,
                           child: Text(m.text, style: TextStyle(color: cs.onPrimary, fontSize: 15, height: 1.4)),
                         ),
@@ -1222,6 +1362,8 @@ class UserMessage extends ConsumerWidget {
                 ],
               ]),
             )
+          else if (m.stopped)
+            const Padding(padding: EdgeInsets.only(top: 3), child: StoppedMark())
           else if (m.pending)
             Padding(padding: const EdgeInsets.only(top: 3), child: Text(l.msgPending, style: faint)),
         ],
@@ -1232,11 +1374,14 @@ class UserMessage extends ConsumerWidget {
 
 /// A bot speaking to the person, on the left: no bubble, full-strength text as Markdown.
 class BotMessage extends ConsumerWidget {
-  const BotMessage({super.key, required this.row, required this.botId, required this.actions});
+  const BotMessage({super.key, required this.row, required this.botId, required this.actions, this.open = false});
 
   final MessageRow row;
   final String botId;
   final RowActions actions;
+
+  /// A long text unfolded from the start.
+  final bool open;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -1291,7 +1436,8 @@ class BotMessage extends ConsumerWidget {
                     Expanded(child: Text(m.text, style: TextStyle(fontSize: 13.5, color: cs.error, height: 1.45))),
                   ])
                 else if (m.text.trim().isNotEmpty || m.delivered.isEmpty)
-                  Folded(text: m.text, lines: 24, child: MarkdownText(m.text, style: const TextStyle(fontSize: 15))),
+                  Folded(text: m.text, lines: 24, open: open, child: MarkdownText(m.text, style: const TextStyle(fontSize: 15))),
+                if (m.stopped) const Padding(padding: EdgeInsets.only(top: 4), child: StoppedMark()),
                 if (m.images.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 6), child: ChatImages(images: m.images)),
                 if (unsent) Padding(padding: const EdgeInsets.only(top: 4), child: Text(l.deliveredNotSent, style: faint)),
                 DeliveredCards(files: m.delivered),
@@ -1300,6 +1446,8 @@ class BotMessage extends ConsumerWidget {
                     padding: const EdgeInsets.only(top: 4),
                     child: Text(l.notSentChats(choices.map((k) => channelName(l, k.split(':').first)).join(l.listSep)), style: faint),
                   ),
+                if (m.askKey != null)
+                  KeyCard(ask: m.askKey!, botId: m.from, at: m.at, answered: m.answered, onTell: actions.onTell == null ? null : (text) => actions.onTell!(m, text)),
                 if (worker && !row.grouped) Padding(padding: const EdgeInsets.only(top: 6), child: TaskCard(id: m.ticket, botId: m.from)),
               ],
             ),

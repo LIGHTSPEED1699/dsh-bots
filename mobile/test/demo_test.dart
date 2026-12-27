@@ -49,6 +49,20 @@ void main() {
     await tester.tap(find.byType(BackButton));
     await settle(tester);
 
+    // The search finds the message just sent, and opens the chat at it.
+    await tester.tap(find.byKey(const ValueKey('search')));
+    await settle(tester);
+    await tester.enterText(find.byType(TextField), 'ship it');
+    await settle(tester);
+    expect(find.text('${l.chatHits} · 1'), findsOneWidget);
+    await tester.tap(find.byWidgetPredicate((w) => '${w.key}'.contains('hit-')));
+    await settle(tester);
+    expect(find.text('Ship it'), findsOneWidget);
+    await tester.tap(find.byType(BackButton).last);
+    await settle(tester);
+    await tester.tap(find.byType(BackButton).last);
+    await settle(tester);
+
     // Waiting: Compass's question, answered with a tap.
     await tester.tap(find.text(l.tabWaiting));
     await settle(tester);

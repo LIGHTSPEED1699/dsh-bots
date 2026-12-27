@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -9,6 +11,8 @@ import '../state/providers.dart';
 import '../transport/link.dart';
 import 'avatar.dart';
 import 'chat_page.dart';
+import 'manage_widgets.dart';
+import 'search_page.dart';
 import 'theme.dart';
 
 /// The bots of the computer in use, grouped by team as in the panel's rail, with what each does now. A tap opens a
@@ -26,7 +30,7 @@ class BotsPage extends ConsumerWidget {
     if (s == null) return const Center(child: CircularProgressIndicator());
     final lang = Localizations.localeOf(context).languageCode == 'zh' ? 'zh' : 'en';
     final groups = groupByTeam(s);
-    final children = <Widget>[];
+    final children = <Widget>[if (s.bots.isNotEmpty) const _SearchBar()];
     if (s.bots.isEmpty) {
       children.add(Padding(padding: const EdgeInsets.all(32), child: Center(child: Text(l.noBots))));
     } else if (groups == null) {
@@ -49,6 +53,37 @@ class BotsPage extends ConsumerWidget {
     return RefreshIndicator(
       onRefresh: () => ref.read(botsProvider.notifier).refreshState(),
       child: ListView(physics: const AlwaysScrollableScrollPhysics(), children: children),
+    );
+  }
+}
+
+/// Opens the search of the bots and the chats.
+class _SearchBar extends StatelessWidget {
+  const _SearchBar();
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    final cs = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 2),
+      child: Material(
+        color: cs.surfaceContainerHighest,
+        borderRadius: BorderRadius.circular(12),
+        child: InkWell(
+          key: const ValueKey('search'),
+          borderRadius: BorderRadius.circular(12),
+          onTap: () => unawaited(push<void>(context, const SearchPage())),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+            child: Row(children: [
+              Icon(Icons.search_rounded, size: 20, color: cs.onSurfaceVariant),
+              const SizedBox(width: 8),
+              Expanded(child: Text(l.searchHint, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 15, color: cs.onSurfaceVariant))),
+            ]),
+          ),
+        ),
+      ),
     );
   }
 }

@@ -5,6 +5,10 @@
 What changed in each version of Bots, newest first, and what to do after upgrading. Bots tells you when a new
 version is out ([Updates](docs/guide.en.md#updates)).
 
+## Unreleased
+
+- **The phone app can stop a bot, search the chats and take a key.** While a bot works in a chat or thread, its row has **Stop** at the right, and what was stopped is marked **Stopped**. A search box at the top of **Chat** finds bots and what you and they said; tapping a message opens its chat there, however old it is. A bot that lacks a key shows the same card in the chat and on the task page: fill the key in on the phone, then tap **Tell it to go on**. Stop and search need Bots 0.39.0 or later on the computer. Comes with the next version of the app. See [Bots on your phone](docs/guide.en.md#bots-on-your-phone).
+
 ## 0.39.0 — 2026-12-26
 
 - **A bot can be stopped while it answers.** Only tasks could be stopped before; a bot that went the wrong way in a chat had to be stopped in its Harness conversation. The working row of a chat or thread now has **Stop** at its right, which ends the current round. What the bot had said so far stays in the panel, marked **Stopped**, and is not sent to chat apps such as Feishu and Telegram. Messages and task reports waiting behind it are kept, and the bot goes on with them; tasks already handed out go on, and are still stopped on their own page. A card started from the board and stopped before anyone was given the work goes back to **To do**. The phone app does not have the button yet. See [Chat](docs/guide.en.md#the-chat-reply-to-a-message-to-open-a-thread).

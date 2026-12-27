@@ -3543,4 +3543,88 @@ class AppLocalizationsZh extends AppLocalizations {
   String updateCheckFailed(String reason) {
     return '检查更新失败：$reason';
   }
+
+  @override
+  String get searchHint => '搜索 Bot 和聊天';
+
+  @override
+  String searchNeedsBots(String version) {
+    return '搜索聊天记录需要把电脑上的 Bots 更新到 $version 或更高版本';
+  }
+
+  @override
+  String get chatHits => '聊天记录';
+
+  @override
+  String get chatHitsNone => '没有包含这些字的消息。';
+
+  @override
+  String chatHitsMore(int n) {
+    return '只显示最近 $n 条，多输几个字可以找到更早的。';
+  }
+
+  @override
+  String get chatHitsFailed => '搜索聊天记录失败，过一会儿再试。';
+
+  @override
+  String hitBy(String name) {
+    return '$name：';
+  }
+
+  @override
+  String get toLatest => '回到底部';
+
+  @override
+  String get turnStop => '停止';
+
+  @override
+  String get turnStopping => '正在停止…';
+
+  @override
+  String get turnStopHint => '停止当前这一轮。已经分派出去的任务会继续。';
+
+  @override
+  String get turnStoppedNextOne => '已停止，接着处理排在后面的 1 条消息。';
+
+  @override
+  String turnStoppedNext(int n) {
+    return '已停止，接着处理排在后面的 $n 条消息。';
+  }
+
+  @override
+  String get msgStopped => '已停止';
+
+  @override
+  String get msgStoppedHint => 'bot 做到这里停下了。再发一条消息就能继续。';
+
+  @override
+  String get needsSetup => '需要配置';
+
+  @override
+  String get fillKey => '去填写';
+
+  @override
+  String askKeyNeeds(String fields) {
+    return '还缺：$fields';
+  }
+
+  @override
+  String get askKeyReady => '已填好';
+
+  @override
+  String get askKeyCheckWhy => '现在的 Key 可能不能用了';
+
+  @override
+  String get askKeyGone => '这个 bot 已不再连接它';
+
+  @override
+  String get askKeyCheck => '检查 Key';
+
+  @override
+  String get askKeyTell => '告诉它继续';
+
+  @override
+  String askKeyFilled(String name) {
+    return '$name 已经设置好了，请继续。';
+  }
 }

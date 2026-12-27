@@ -59,6 +59,8 @@ class DemoApi extends BotsApi {
         return w.templates;
       case 'messages':
         return _messages(q['bot'] ?? '', q['topic'] ?? '');
+      case 'messages/search':
+        return _search(q['q'] ?? '');
       case 'needs':
         return {'items': _needs(q), 'next_offset': null};
       case 'projects':
@@ -112,7 +114,7 @@ class DemoApi extends BotsApi {
       'apps': w.apps,
       'primaryId': DemoWorld.atlas,
       'version': w.version,
-      'botsVersion': '0.24.0',
+      'botsVersion': '0.39.0',
       'dispatcher': 'router',
       'routerActive': false,
       'teams': [
@@ -173,6 +175,17 @@ class DemoApi extends BotsApi {
           if (jStr(m['topic']).isEmpty && world.threadOf(jStr(m['id'])) != null) jStr(m['id']): world.threadOf(jStr(m['id'])),
       },
     };
+  }
+
+  /// What was said between the person and the bots, with every word of [q] in it, newest first.
+  Map<String, Object?> _search(String q) {
+    final words = q.toLowerCase().split(RegExp(r'\s+')).where((x) => x.isNotEmpty);
+    final items = [
+      for (final m in world.messages)
+        if (const ['user', 'reply', 'dm', 'report'].contains(m['kind']) && (m['from'] == 'user' || m['to'] == 'user') && words.isNotEmpty && words.every(jStr(m['text']).toLowerCase().contains))
+          {'id': m['id'], 'bot': m['chat'], 'from': m['from'], 'at': m['at'], 'text': jStr(m['text']).replaceAll(RegExp(r'\s+'), ' ')},
+    ]..sort((a, b) => jMs(b['at']).compareTo(jMs(a['at'])));
+    return {'ok': true, 'total': items.length, 'items': items.take(30).toList()};
   }
 
   Map<String, Object?> _ticketRow(Map<String, Object?> x) => {
@@ -461,7 +474,7 @@ class DemoLink implements Link {
   final _done = Completer<void>();
 
   @override
-  Hello get hello => Hello(apiVersion: 1, botsVersion: '0.24.0', hostName: api.t('Demo computer', '演示电脑'), via: 'demo');
+  Hello get hello => Hello(apiVersion: 1, botsVersion: '0.39.0', hostName: api.t('Demo computer', '演示电脑'), via: 'demo');
 
   @override
   bool get isPaired => false;

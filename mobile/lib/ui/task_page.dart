@@ -14,6 +14,7 @@ import 'board_widgets.dart';
 import 'chat_page.dart';
 import 'chat_widgets.dart';
 import 'composer.dart';
+import 'key_card.dart';
 import 'waiting_tab.dart';
 
 /// One task: its title and stage, its bot and who asked, what it does now, what was asked, its reports with the files
@@ -164,6 +165,8 @@ class _TaskPageState extends ConsumerState<TaskPage> {
                         child: Folded(text: r.text, lines: 14, open: i == 0, child: MarkdownText(r.text, style: const TextStyle(fontSize: 14))),
                       ),
                       DeliveredCards(files: r.files),
+                      if (i == 0 && !v.archived && row.stage == 'question' && r.askKey != null)
+                        KeyCard(ask: r.askKey!, botId: row.botId, at: r.at, answered: r.answered, onTell: (text) => _send(text, const [], const [], name)),
                     ]),
                   ),
                 if (v.parentId.isNotEmpty || v.children.isNotEmpty) ...[

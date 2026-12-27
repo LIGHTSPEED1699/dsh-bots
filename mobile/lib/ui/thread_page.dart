@@ -39,9 +39,9 @@ class _ThreadPageState extends ConsumerState<ThreadPage> {
 
   (String, String) get _key => (widget.botId, widget.rootId);
 
-  Future<bool> _send(String text, List<ChatImage> images, List<String> files) async {
+  Future<bool> _send(String text, List<ChatImage> images, List<String> files, {String? to}) async {
     final l = AppLocalizations.of(context);
-    final replyTo = _quote?.id ?? widget.rootId;
+    final replyTo = to ?? _quote?.id ?? widget.rootId;
     setState(() => _quote = null);
     final r = await ref.read(chatProvider(widget.botId).notifier).send(text, replyTo: replyTo, root: widget.rootId, images: images, files: files);
     if (!mounted) return r.ok;
@@ -79,6 +79,7 @@ class _ThreadPageState extends ConsumerState<ThreadPage> {
     final actions = RowActions(
       onReply: (m) => setState(() => _quote = m.id == rootId ? null : m),
       onRetry: (m) => unawaited(ref.read(chatProvider(widget.botId).notifier).retry(m)),
+      onTell: (m, text) => _send(text, const [], const [], to: m.id),
     );
     final rows = <Widget>[
       if (facts.tickets.isNotEmpty)
@@ -110,7 +111,13 @@ class _ThreadPageState extends ConsumerState<ThreadPage> {
       for (final (i, r) in chatRows(replies, quoteOf: (m, _) => threadQuote(m, rootId, list), movedIn: (m) => m.movedTo == rootId && m.id != rootId).indexed)
         // The replies' first day goes without saying when it is the root's.
         if (!(i == 0 && r is DayRow && root != null && sameDay(r.at, root.at))) ChatRowView(row: r, botId: widget.botId, actions: actions),
-      if (facts.running) WorkingRow(label: l.threadRunning, bot: ref.watch(botsProvider.select((v) => v.state?.bot(widget.botId)))),
+      // Its answer is stopped here; a task it follows, on the task's page.
+      if (facts.running || facts.answering)
+        WorkingRow(
+          label: l.threadRunning,
+          bot: ref.watch(botsProvider.select((v) => v.state?.bot(widget.botId))),
+          stop: facts.answering ? (bot: widget.botId, topic: rootId) : null,
+        ),
     ];
     // A chat reads on white, as messages do.
     final paper = Theme.of(context).colorScheme.surfaceContainerLowest;

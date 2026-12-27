@@ -164,6 +164,9 @@ class TeamApp {
   /// Why it cannot start; empty when it can.
   String get issue => jStr(raw['issue']);
   List<String> get usedBy => jStrings(raw['usedBy']);
+
+  /// When its keys or settings last changed (Bots 0.39); 0 when it does not say.
+  int get changedAt => jMs(raw['changedAt']);
   bool get custom => template == 'mcp-stdio' || template == 'mcp-http';
 }
 
@@ -233,6 +236,9 @@ class AppEntry {
   final String channel;
 
   bool get isChannel => channel.isNotEmpty;
+
+  /// The required fields that have nothing in [values].
+  List<AppField> missingIn(Map<String, String> values) => [for (final f in fields) if (f.required && (values[f.key] ?? '').trim().isEmpty) f];
 
   static AppEntry? parse(Object? v) {
     final m = jMap(v);

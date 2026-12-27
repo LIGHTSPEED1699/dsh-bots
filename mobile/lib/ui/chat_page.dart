@@ -16,11 +16,12 @@ import 'chat_widgets.dart';
 import 'composer.dart';
 import 'connect_error.dart';
 import 'profile_page.dart';
+import 'seek_list.dart';
 import 'thread_page.dart';
 
-/// Opens a bot's chat.
-void openChat(BuildContext context, String botId) {
-  unawaited(Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => ChatPage(botId: botId))));
+/// Opens a bot's chat, or with [at] the chat at that message (what a search found).
+void openChat(BuildContext context, String botId, {String at = ''}) {
+  unawaited(Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => ChatPage(botId: botId, at: at))));
 }
 
 /// Opens a thread of a bot's chat; [quote] is the message of it the next reply answers.
@@ -67,9 +68,12 @@ class LinkBanner extends ConsumerWidget {
 /// A chat with one bot: what was said, oldest at the top, with threads folded under their messages, what bots say to
 /// each other at the team's level, the bot at work at the end, its questions, and the composer.
 class ChatPage extends ConsumerStatefulWidget {
-  const ChatPage({super.key, required this.botId});
+  const ChatPage({super.key, required this.botId, this.at = ''});
 
   final String botId;
+
+  /// The message to open at.
+  final String at;
 
   @override
   ConsumerState<ChatPage> createState() => _ChatPageState();
@@ -78,6 +82,16 @@ class ChatPage extends ConsumerStatefulWidget {
 class _ChatPageState extends ConsumerState<ChatPage> {
   final _text = TextEditingController();
   bool _topicBusy = false;
+
+  /// The message a search went to, until the person goes back to the latest or says something.
+  late String _found = widget.at;
+  final _foundKey = GlobalKey();
+
+  @override
+  void initState() {
+    super.initState();
+    if (_found.isNotEmpty) ref.read(chatProvider(botId).notifier).reach(_found);
+  }
 
   @override
   void dispose() {
@@ -105,9 +119,10 @@ class _ChatPageState extends ConsumerState<ChatPage> {
     }
   }
 
-  Future<bool> _send(String text, List<ChatImage> images, List<String> files) async {
+  Future<bool> _send(String text, List<ChatImage> images, List<String> files, {String replyTo = ''}) async {
     final l = AppLocalizations.of(context);
-    final r = await ref.read(chatProvider(botId).notifier).send(text, images: images, files: files);
+    setState(() => _found = '');
+    final r = await ref.read(chatProvider(botId).notifier).send(text, replyTo: replyTo, images: images, files: files);
     if (!r.ok && mounted) _say(r.reason.isNotEmpty ? r.reason : l.sendFailed, error: true);
     return r.ok;
   }
@@ -136,6 +151,8 @@ class _ChatPageState extends ConsumerState<ChatPage> {
       onReply: _reply,
       onQuoteTap: (m) => openThread(context, botId, threadOf(m).isNotEmpty ? threadOf(m) : m.id),
       onRetry: (m) => unawaited(ref.read(chatProvider(botId).notifier).retry(m)),
+      // A key asked for in the main chat is answered there, not in a thread of its own.
+      onTell: (m, text) => _send(text, const [], const [], replyTo: m.ticket.isEmpty && threadOf(m).isEmpty ? '' : m.id),
     );
     final api = ref.watch(currentLinkProvider)?.api;
     Widget body;
@@ -153,21 +170,30 @@ class _ChatPageState extends ConsumerState<ChatPage> {
       body = bot == null ? const SizedBox.shrink() : _ChatEmpty(bot: bot, primary: bot.isDispatcher || bot.id == s?.primaryId, onPick: (t) => _text.text = t);
     } else {
       final extra = working ? 1 : 0;
-      body = ListView.builder(
-        reverse: true,
-        padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
-        itemCount: rows.length + extra,
-        itemBuilder: (context, i) {
+      final at = _found.isEmpty ? -1 : rows.indexWhere((r) => r is MessageRow && r.m.id == _found);
+      body = SeekList(
+        count: rows.length + extra,
+        target: at < 0 ? null : rows.length - 1 - at + extra,
+        targetKey: _foundKey,
+        onLatest: () => setState(() => _found = ''),
+        builder: (context, i) {
           if (working && i == 0) {
             return WorkingRow(
               key: const ValueKey('working'),
               bot: bot,
               activity: running ? bot?.activity : s?.taskLive[work.ownTask]?.activity,
+              stop: running
+                  ? (bot: botId, topic: '')
+                  : work.ownTask.isEmpty
+                      ? (bot: botId, topic: work.answeringRoot)
+                      : null,
             );
           }
           final r = rows[rows.length - 1 - (i - extra)];
+          final found = r is MessageRow && r.m.id == _found;
           return ChatRowView(
             key: switch (r) {
+              _ when found => _foundKey,
               MessageRow() => ValueKey('m${r.m.id}'),
               ThreadBarRow() => ValueKey('t${r.m.id}'),
               _ => null,
@@ -175,6 +201,7 @@ class _ChatPageState extends ConsumerState<ChatPage> {
             row: r,
             botId: botId,
             actions: actions,
+            found: found,
             onOpenThread: (root) => openThread(context, botId, root),
           );
         },

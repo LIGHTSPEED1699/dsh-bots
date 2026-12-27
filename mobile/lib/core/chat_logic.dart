@@ -324,13 +324,31 @@ List<ChatRow> chatRows(
 
 /// What the chat's end shows while the bot works on something the person waits for: the bot's own turn, a thread
 /// answering, or a task the bot handed itself (its id), as the panel's `ChatTab` checks.
-({bool answering, String ownTask}) chatWork(ThreadIndex index, String botId, Set<String> liveTasks) {
-  final answering = index.roots.values.any((r) => threadFacts(r).answering);
+({bool answering, String answeringRoot, String ownTask}) chatWork(ThreadIndex index, String botId, Set<String> liveTasks) {
+  final root = index.roots.entries.where((e) => threadFacts(e.value).answering).firstOrNull?.key ?? '';
   for (var i = index.main.length - 1; i >= 0; i--) {
     final m = index.main[i];
     if (selfTalk(m) && m.from == botId && m.kind == 'dm' && messageReport(m).isEmpty && liveTasks.contains(m.ticket)) {
-      return (answering: answering, ownTask: m.ticket);
+      return (answering: root.isNotEmpty, answeringRoot: root, ownTask: m.ticket);
     }
   }
-  return (answering: answering, ownTask: '');
+  return (answering: root.isNotEmpty, answeringRoot: root, ownTask: '');
+}
+
+/// Enough to search the chats for: two letters, or one character of a script that writes words with one.
+bool searchable(String q) => q.runes.length > 1 || RegExp(r'[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]').hasMatch(q);
+
+/// [text] in parts, each with whether it is one of the words of [q] (in any case), to mark them in a line found.
+List<(String, bool)> markWords(String text, String q) {
+  final words = q.toLowerCase().split(RegExp(r'\s+')).where((w) => w.isNotEmpty).toSet().toList()..sort((a, b) => b.length - a.length);
+  if (words.isEmpty) return [(text, false)];
+  final out = <(String, bool)>[];
+  var at = 0;
+  for (final m in RegExp(words.map(RegExp.escape).join('|'), caseSensitive: false).allMatches(text)) {
+    if (m.start > at) out.add((text.substring(at, m.start), false));
+    out.add((m[0]!, true));
+    at = m.end;
+  }
+  if (at < text.length) out.add((text.substring(at), false));
+  return out;
 }

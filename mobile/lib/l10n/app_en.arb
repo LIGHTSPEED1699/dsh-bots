@@ -2750,5 +2750,71 @@
         "type": "String"
       }
     }
+  },
+  "searchHint": "Search bots and chats",
+  "searchNeedsBots": "To search the chats, update Bots on the computer to {version} or later",
+  "@searchNeedsBots": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "chatHits": "Chats",
+  "chatHitsNone": "No message has these words.",
+  "chatHitsMore": "The latest {n} are shown. Add a word to find older ones.",
+  "@chatHitsMore": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "chatHitsFailed": "The chats could not be searched. Try again in a moment.",
+  "hitBy": "{name}: ",
+  "@hitBy": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "toLatest": "Latest messages",
+  "turnStop": "Stop",
+  "turnStopping": "Stopping…",
+  "turnStopHint": "Stop this round. Tasks already handed out go on.",
+  "turnStoppedNextOne": "Stopped. It goes on with the message waiting behind it.",
+  "turnStoppedNext": "Stopped. It goes on with the {n} messages waiting behind it.",
+  "@turnStoppedNext": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "msgStopped": "Stopped",
+  "msgStoppedHint": "The bot was stopped here. Send another message to go on.",
+  "needsSetup": "Needs setup",
+  "fillKey": "Fill in",
+  "askKeyNeeds": "Needs: {fields}",
+  "@askKeyNeeds": {
+    "placeholders": {
+      "fields": {
+        "type": "String"
+      }
+    }
+  },
+  "askKeyReady": "Filled in",
+  "askKeyCheckWhy": "The key it has may no longer work",
+  "askKeyGone": "No longer connected to this bot",
+  "askKeyCheck": "Check the key",
+  "askKeyTell": "Tell it to go on",
+  "askKeyFilled": "{name} is set up now. Please go on.",
+  "@askKeyFilled": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
   }
 }

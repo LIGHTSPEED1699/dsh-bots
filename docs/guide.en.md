@@ -138,6 +138,7 @@ them. The search starts at two letters or digits, or one Chinese character. It c
 other, replies in threads and the names of attached files, but not what bots say among themselves, what is on the Tasks
 pages or the text inside files. Bots keeps about the latest 5,000 messages; older ones are gone. Press Esc or click **×** in
 the box to clear it. For cards on the board, use the board's own search box.
+In the phone app the search box is at the top of **Chat** and works the same (in versions after 1.0.3).
 
 On wide screens, drag the edge of the Bots navigation, thread or file preview to resize it. You can also Tab to the
 divider and use the left and right arrow keys, or press Home or End for the smallest or largest width. The chat itself
@@ -179,7 +180,8 @@ without Save.
   current round. What it had said so far stays in the panel, marked **Stopped**, and does not go to a chat app; stopped
   before it said anything, your message carries the mark. Messages and task reports waiting behind it are taken up next,
   so you can send a correction first and then press **Stop**. Tasks it already handed out and background commands it
-  started go on; a task is stopped on its own page. A card started from the board and stopped before anyone was given the
+  started go on; a task is stopped on its own page. The phone app has the button too (in versions after
+  1.0.3). A card started from the board and stopped before anyone was given the
   work goes back to **To do**, waits for no other card any more, and starts when you start it.
 - **Send images.** Click the image button, paste a screenshot, or drop images on the box (PNG, JPEG, WebP or GIF, up
   to ten a message; images alone are a message too). The bot sees them, when its model reads images, and the chat
@@ -656,7 +658,7 @@ A bot works in ordinary Harness conversations, so everything Harness can do, a b
     app's settings right there; once it is saved, **Tell it to go on**. The key goes into the app's settings
     only: it is not in the chat, and the bot never sees it, so don't send a key to a bot in a message. Asked from
     Feishu, Telegram or another chat app, that chat gets the words only, and you fill it in under **Apps** on
-    your computer; the phone app shows the words only too;
+    your computer; the phone app has the card too, so you can fill the key in there (1.0.3 and earlier show the words only);
   - **Import from your other agents**: MCP servers you already configured in Codex, Claude Code,
     Claude Desktop, Cursor, Windsurf, Gemini CLI or opencode are found automatically; tick them to add
     them to the team's apps, keys included;

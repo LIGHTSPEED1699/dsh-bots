@@ -6205,6 +6205,150 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Could not check for updates: {reason}'**
   String updateCheckFailed(String reason);
+
+  /// No description provided for @searchHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Search bots and chats'**
+  String get searchHint;
+
+  /// No description provided for @searchNeedsBots.
+  ///
+  /// In en, this message translates to:
+  /// **'To search the chats, update Bots on the computer to {version} or later'**
+  String searchNeedsBots(String version);
+
+  /// No description provided for @chatHits.
+  ///
+  /// In en, this message translates to:
+  /// **'Chats'**
+  String get chatHits;
+
+  /// No description provided for @chatHitsNone.
+  ///
+  /// In en, this message translates to:
+  /// **'No message has these words.'**
+  String get chatHitsNone;
+
+  /// No description provided for @chatHitsMore.
+  ///
+  /// In en, this message translates to:
+  /// **'The latest {n} are shown. Add a word to find older ones.'**
+  String chatHitsMore(int n);
+
+  /// No description provided for @chatHitsFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The chats could not be searched. Try again in a moment.'**
+  String get chatHitsFailed;
+
+  /// No description provided for @hitBy.
+  ///
+  /// In en, this message translates to:
+  /// **'{name}: '**
+  String hitBy(String name);
+
+  /// No description provided for @toLatest.
+  ///
+  /// In en, this message translates to:
+  /// **'Latest messages'**
+  String get toLatest;
+
+  /// No description provided for @turnStop.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop'**
+  String get turnStop;
+
+  /// No description provided for @turnStopping.
+  ///
+  /// In en, this message translates to:
+  /// **'Stopping…'**
+  String get turnStopping;
+
+  /// No description provided for @turnStopHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop this round. Tasks already handed out go on.'**
+  String get turnStopHint;
+
+  /// No description provided for @turnStoppedNextOne.
+  ///
+  /// In en, this message translates to:
+  /// **'Stopped. It goes on with the message waiting behind it.'**
+  String get turnStoppedNextOne;
+
+  /// No description provided for @turnStoppedNext.
+  ///
+  /// In en, this message translates to:
+  /// **'Stopped. It goes on with the {n} messages waiting behind it.'**
+  String turnStoppedNext(int n);
+
+  /// No description provided for @msgStopped.
+  ///
+  /// In en, this message translates to:
+  /// **'Stopped'**
+  String get msgStopped;
+
+  /// No description provided for @msgStoppedHint.
+  ///
+  /// In en, this message translates to:
+  /// **'The bot was stopped here. Send another message to go on.'**
+  String get msgStoppedHint;
+
+  /// No description provided for @needsSetup.
+  ///
+  /// In en, this message translates to:
+  /// **'Needs setup'**
+  String get needsSetup;
+
+  /// No description provided for @fillKey.
+  ///
+  /// In en, this message translates to:
+  /// **'Fill in'**
+  String get fillKey;
+
+  /// No description provided for @askKeyNeeds.
+  ///
+  /// In en, this message translates to:
+  /// **'Needs: {fields}'**
+  String askKeyNeeds(String fields);
+
+  /// No description provided for @askKeyReady.
+  ///
+  /// In en, this message translates to:
+  /// **'Filled in'**
+  String get askKeyReady;
+
+  /// No description provided for @askKeyCheckWhy.
+  ///
+  /// In en, this message translates to:
+  /// **'The key it has may no longer work'**
+  String get askKeyCheckWhy;
+
+  /// No description provided for @askKeyGone.
+  ///
+  /// In en, this message translates to:
+  /// **'No longer connected to this bot'**
+  String get askKeyGone;
+
+  /// No description provided for @askKeyCheck.
+  ///
+  /// In en, this message translates to:
+  /// **'Check the key'**
+  String get askKeyCheck;
+
+  /// No description provided for @askKeyTell.
+  ///
+  /// In en, this message translates to:
+  /// **'Tell it to go on'**
+  String get askKeyTell;
+
+  /// No description provided for @askKeyFilled.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} is set up now. Please go on.'**
+  String askKeyFilled(String name);
 }
 
 class _AppLocalizationsDelegate

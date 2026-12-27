@@ -3769,4 +3769,91 @@ class AppLocalizationsEn extends AppLocalizations {
   String updateCheckFailed(String reason) {
     return 'Could not check for updates: $reason';
   }
+
+  @override
+  String get searchHint => 'Search bots and chats';
+
+  @override
+  String searchNeedsBots(String version) {
+    return 'To search the chats, update Bots on the computer to $version or later';
+  }
+
+  @override
+  String get chatHits => 'Chats';
+
+  @override
+  String get chatHitsNone => 'No message has these words.';
+
+  @override
+  String chatHitsMore(int n) {
+    return 'The latest $n are shown. Add a word to find older ones.';
+  }
+
+  @override
+  String get chatHitsFailed =>
+      'The chats could not be searched. Try again in a moment.';
+
+  @override
+  String hitBy(String name) {
+    return '$name: ';
+  }
+
+  @override
+  String get toLatest => 'Latest messages';
+
+  @override
+  String get turnStop => 'Stop';
+
+  @override
+  String get turnStopping => 'Stopping…';
+
+  @override
+  String get turnStopHint => 'Stop this round. Tasks already handed out go on.';
+
+  @override
+  String get turnStoppedNextOne =>
+      'Stopped. It goes on with the message waiting behind it.';
+
+  @override
+  String turnStoppedNext(int n) {
+    return 'Stopped. It goes on with the $n messages waiting behind it.';
+  }
+
+  @override
+  String get msgStopped => 'Stopped';
+
+  @override
+  String get msgStoppedHint =>
+      'The bot was stopped here. Send another message to go on.';
+
+  @override
+  String get needsSetup => 'Needs setup';
+
+  @override
+  String get fillKey => 'Fill in';
+
+  @override
+  String askKeyNeeds(String fields) {
+    return 'Needs: $fields';
+  }
+
+  @override
+  String get askKeyReady => 'Filled in';
+
+  @override
+  String get askKeyCheckWhy => 'The key it has may no longer work';
+
+  @override
+  String get askKeyGone => 'No longer connected to this bot';
+
+  @override
+  String get askKeyCheck => 'Check the key';
+
+  @override
+  String get askKeyTell => 'Tell it to go on';
+
+  @override
+  String askKeyFilled(String name) {
+    return '$name is set up now. Please go on.';
+  }
 }

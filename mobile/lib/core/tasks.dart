@@ -90,12 +90,16 @@ class TicketRow {
 }
 
 class TaskReport {
-  const TaskReport({required this.at, required this.status, required this.text, this.files = const []});
+  const TaskReport({required this.at, required this.status, required this.text, this.files = const [], this.askKey, this.answered = false});
 
   final int at;
   final String status;
   final String text;
   final List<Delivered> files;
+
+  /// The key it asks for, and whether the person has written to the task since.
+  final AskKey? askKey;
+  final bool answered;
 }
 
 /// `TicketView`: one task, as its page shows it.
@@ -161,7 +165,15 @@ class TicketView {
     final m = jMap(v);
     final reports = [
       for (final r in jList(m['reports']))
-        if (r is Map) TaskReport(at: jMs(r['at']), status: jStr(r['status']), text: jStr(r['text']), files: Delivered.list(r['files'])),
+        if (r is Map)
+          TaskReport(
+            at: jMs(r['at']),
+            status: jStr(r['status']),
+            text: jStr(r['text']),
+            files: Delivered.list(r['files']),
+            askKey: AskKey.parse(r['askKey']),
+            answered: jTrue(r['answered']),
+          ),
     ]..sort((a, b) => a.at.compareTo(b.at));
     return TicketView(
       row: row,

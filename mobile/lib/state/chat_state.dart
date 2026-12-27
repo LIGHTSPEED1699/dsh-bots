@@ -8,6 +8,7 @@ import '../core/chat_logic.dart';
 import '../core/clock.dart';
 import '../core/tasks.dart';
 import '../core/timeline.dart';
+import '../core/update.dart' show compareVersions;
 import '../transport/link.dart';
 import 'providers.dart';
 
@@ -82,6 +83,27 @@ mixin Reading<T> on Notifier<T> {
   }
 }
 
+/// The Bots that stops a bot in its chat (`turn/stop`) and searches the chats (`messages/search`).
+const String kStopAndSearchSince = '0.39.0';
+
+/// Whether the computer in use has them.
+final stopAndSearchProvider = Provider<bool>((ref) {
+  final link = ref.watch(currentLinkProvider);
+  return link != null && compareVersions(link.hello.botsVersion, kStopAndSearchSince) >= 0;
+});
+
+/// The messages of the chats that hold every word asked for, newest first.
+final chatSearchProvider = FutureProvider.autoDispose.family<ChatHits, String>((ref, q) async {
+  final link = ref.watch(currentLinkProvider);
+  if (link == null) throw const ApiException(ApiFailure.unreachable);
+  try {
+    return ChatHits.parse(await link.api.get('messages/search?q=${_enc(q)}')) ?? (throw const ApiException(ApiFailure.badResponse));
+  } on ApiException catch (e) {
+    reportCallFailure(ref, link, e);
+    rethrow;
+  }
+});
+
 /// The chat poll's pace without the event stream (the panel's `CHAT_POLL_MS`).
 const chatPoll = Duration(seconds: 3);
 
@@ -96,6 +118,8 @@ String _signature(List<Message> items, Map<String, ThreadSummary> threads) {
       ..write(m.pending ? '~' : '')
       ..write(m.movedTo.isNotEmpty ? '>${m.movedTo}' : '')
       ..write(m.request != null ? '@${m.request!.id}' : '')
+      ..write(m.stopped ? '!' : '')
+      ..write(m.askKey != null ? '?${m.answered}' : '')
       ..write(':${m.text.length}:${m.delivered.where((d) => d.missing).length}:${m.error.isNotEmpty},');
   }
   for (final e in threads.entries) {
@@ -139,6 +163,9 @@ class ChatNotifier extends Notifier<ChatData> with Reading<ChatData> {
 
   final String botId;
 
+  /// The message a search went to: the chat is listed back to it.
+  String _at = '';
+
   @override
   ChatData build() {
     startReading(ref.watch(currentLinkProvider));
@@ -161,7 +188,7 @@ class ChatNotifier extends Notifier<ChatData> with Reading<ChatData> {
   @override
   Future<void> fetch(Link link) async {
     try {
-      final page = MessagesPage.parse(await link.api.get('messages?limit=200&bot=${_enc(botId)}'));
+      final page = MessagesPage.parse(await link.api.get('messages?limit=200&bot=${_enc(botId)}${_at.isEmpty ? '' : '&at=${_enc(_at)}'}'));
       if (!ref.mounted || !identical(link, this.link)) return;
       if (page == null) {
         state = state.copyWith(failed: true);
@@ -176,6 +203,14 @@ class ChatNotifier extends Notifier<ChatData> with Reading<ChatData> {
       reportCallFailure(ref, link, e);
       if (ref.mounted) state = state.copyWith(failed: true);
     }
+  }
+
+  /// Lists the chat back to the message [id], however old (what a search found), from now on.
+  void reach(String id) {
+    if (_at == id) return;
+    _at = id;
+    // Before the first read, that one asks for it.
+    if (_loadedAt > 0) unawaited(reload());
   }
 
   List<Message> _withoutListed(List<Message> list) {

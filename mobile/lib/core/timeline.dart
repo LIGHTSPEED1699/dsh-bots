@@ -126,6 +126,23 @@ class CardRef {
   }
 }
 
+/// The app whose key a bot asks for (`askKey`, Bots 0.39): `{ app, name, missing? }`.
+class AskKey {
+  const AskKey({required this.app, this.name = '', this.missing = false});
+
+  final String app;
+  final String name;
+
+  /// It had no key then; else the key it had did not work.
+  final bool missing;
+
+  static AskKey? parse(Object? v) {
+    final m = jMap(v);
+    final app = jStr(m['app']);
+    return app.isEmpty ? null : AskKey(app: app, name: jStr(m['name']), missing: jTrue(m['missing']));
+  }
+}
+
 /// One timeline message, as `GET messages` lists it.
 class Message {
   const Message({
@@ -157,6 +174,9 @@ class Message {
     this.pending = false,
     this.card,
     this.request,
+    this.askKey,
+    this.answered = false,
+    this.stopped = false,
     this.local = false,
   });
 
@@ -203,6 +223,13 @@ class Message {
   /// The request its task serves; null for a task of no request, and from a Host that does not say.
   final CardRef? request;
 
+  /// The key it asks for, and whether the person has spoken there since.
+  final AskKey? askKey;
+  final bool answered;
+
+  /// The person stopped the bot here: a reply cut short, or a message whose turn said nothing yet.
+  final bool stopped;
+
   /// Sent from this phone and not listed by the Host yet.
   final bool local;
 
@@ -237,6 +264,9 @@ class Message {
         pending: pending ?? this.pending,
         card: card,
         request: request,
+        askKey: askKey,
+        answered: answered,
+        stopped: stopped,
         local: local ?? this.local,
       );
 
@@ -275,6 +305,9 @@ class Message {
       pending: jTrue(m['pending']),
       card: CardRef.parse(m['card']),
       request: CardRef.parse(m['request']),
+      askKey: AskKey.parse(m['askKey']),
+      answered: jTrue(m['answered']),
+      stopped: jTrue(m['stopped']),
     );
   }
 }
@@ -343,6 +376,42 @@ class MessagesPage {
       [for (final x in jList(m['items'])) ?Message.parse(x)].where((x) => !x.hidden).toList(),
       {for (final e in raw.entries) e.key: ?ThreadSummary.parse(e.value)},
     );
+  }
+}
+
+/// One message a search of the chats found: the chat it is in ([bot]) and the line around the words.
+class ChatHit {
+  const ChatHit({required this.id, required this.bot, required this.from, required this.at, required this.text, this.who = ''});
+
+  final String id;
+  final String bot;
+  final String from;
+  final int at;
+  final String text;
+  final String who;
+
+  static ChatHit? parse(Object? v) {
+    final m = jMap(v);
+    final id = jStr(m['id']);
+    final bot = jStr(m['bot']);
+    if (id.isEmpty || bot.isEmpty) return null;
+    return ChatHit(id: id, bot: bot, from: jStr(m['from']), at: jMs(m['at']), text: jStr(m['text']), who: jStr(m['who']));
+  }
+}
+
+/// `GET messages/search`: the newest of the [total] messages that hold every word.
+class ChatHits {
+  const ChatHits(this.items, this.total);
+
+  final List<ChatHit> items;
+  final int total;
+
+  static ChatHits? parse(Object? v) {
+    final m = jMap(v);
+    if (m['ok'] != true || m['items'] is! List) return null;
+    final items = [for (final x in jList(m['items'])) ?ChatHit.parse(x)];
+    final total = jInt(m['total']);
+    return ChatHits(items, total < items.length ? items.length : total);
   }
 }
 
