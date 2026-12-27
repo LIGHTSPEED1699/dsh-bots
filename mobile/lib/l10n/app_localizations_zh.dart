@@ -278,7 +278,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get retry => '重试';
 
   @override
-  String get dispatcher => '调度者';
+  String get dispatcher => '调度员';
 
   @override
   String get otherBots => '其他';
@@ -946,7 +946,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get taskMissing => '这个任务不可用，可能已经归档。';
 
   @override
-  String get taskArchived => '这个任务已归档。它所在聊天里的新消息会交给调度者。';
+  String get taskArchived => '这个任务已归档。它所在聊天里的新消息会交给调度员。';
 
   @override
   String get taskMessagePlaceholder => '补充点什么…';
@@ -1061,7 +1061,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get needsEmptyBody =>
-      '点「新建卡片」，或在聊天里交给调度者一件事，它就会作为一张卡出现在这里，写清要什么、团队做到了哪一步。';
+      '点「新建卡片」，或在聊天里交给调度员一件事，它就会作为一张卡出现在这里，写清要什么、团队做到了哪一步。';
 
   @override
   String get needsUnavailable => '没能加载需求。';
@@ -1130,7 +1130,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get needHookWords => '脚本补充的内容';
 
   @override
-  String get needAutoHint => '标题取自你的原话，调度者没有另外转述。';
+  String get needAutoHint => '标题取自你的原话，调度员没有另外转述。';
 
   @override
   String get needResults => '交付的结果';
@@ -1218,15 +1218,15 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String cardToDispatcher(String name) {
-    return '$name（由调度者分派）';
+    return '$name（由调度员分派）';
   }
 
   @override
   String get cardDispatcherHint =>
-      '调度者会在它的聊天里收到这张卡，再分派给合适的同事；回复显示在聊天里，也显示在卡片上。';
+      '调度员会在它的聊天里收到这张卡，再分派给合适的同事；回复显示在聊天里，也显示在卡片上。';
 
   @override
-  String get cardDirectHint => '直接作为任务交给这个 bot。它的回复显示在调度者的聊天里，也显示在卡片上。';
+  String get cardDirectHint => '直接作为任务交给这个 bot。它的回复显示在调度员的聊天里，也显示在卡片上。';
 
   @override
   String get cardLater => '放进待办';
@@ -1415,7 +1415,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String afterThenDispatcher(String name) {
-    return '然后交给 $name（调度者）';
+    return '然后交给 $name（调度员）';
   }
 
   @override
@@ -1523,7 +1523,7 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get tasksEmptyBody => '调度者把工作交给队友时，这里会出现一个任务，你可以跟进、回答或叫停。';
+  String get tasksEmptyBody => '调度员把工作交给队友时，这里会出现一个任务，你可以跟进、回答或叫停。';
 
   @override
   String get allTasks => '全部任务';
@@ -1604,7 +1604,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get cardAttachmentsHint =>
-      '可以加手机里的照片，也可以选电脑上的文件（默认在项目的文件夹里找，没有项目时在调度者的文件夹里找）。卡片开始时一起交出去。';
+      '可以加手机里的照片，也可以选电脑上的文件（默认在项目的文件夹里找，没有项目时在调度员的文件夹里找）。卡片开始时一起交出去。';
 
   @override
   String get boardPeriodPick => '创建时间';
@@ -1672,7 +1672,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String abilitiesRouterHint(String name) {
-    return '$name 能用 Harness 内置工具做哪些事。作为调度者，它不联网、不执行命令、不写文件、不用子代理、不作图、不做 Office 文档，也不弹提问卡片（卡片没答之前，后面的消息都得排队）；确实需要时可以在下面逐项打开。';
+    return '$name 能用 Harness 内置工具做哪些事。作为调度员，它不联网、不执行命令、不写文件、不用子代理、不作图、不做 Office 文档，也不弹提问卡片（卡片没答之前，后面的消息都得排队）；确实需要时可以在下面逐项打开。';
   }
 
   @override
@@ -2074,10 +2074,10 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get deskTasks => '调度者的例行任务';
+  String get deskTasks => '调度员的例行任务';
 
   @override
-  String get deskTasksHint => '会作为定时任务加给你的调度者。';
+  String get deskTasksHint => '会作为定时任务加给你的调度员。';
 
   @override
   String get digests => '每日摘要';
@@ -2089,7 +2089,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get disconnect => '停用';
 
   @override
-  String get dispatcherHint => '调度者接收你的请求，并把工作分派给其他 Bot。';
+  String get dispatcherHint => '调度员接收你的请求，并把工作分派给其他 Bot。';
 
   @override
   String get docs => '文档';
@@ -2348,7 +2348,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get keySet => '已存 key';
 
   @override
-  String get kickoffOffer => '团队已就位。把这段发给调度者就能开工：';
+  String get kickoffOffer => '团队已就位。把这段发给调度员就能开工：';
 
   @override
   String lastDream(String when) {
@@ -2370,12 +2370,12 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String leadsTeamOff(String team) {
-    return '设为$team的负责人：调度者会把团队的活交给它，由它分给队友。没有负责人时，调度者直接给每个成员派活。';
+    return '设为$team的负责人：调度员会把团队的活交给它，由它分给队友。没有负责人时，调度员直接给每个成员派活。';
   }
 
   @override
   String leadsTeamOn(String team) {
-    return '调度者把$team的活交给它，由它拆分、分给队友。';
+    return '调度员把$team的活交给它，由它拆分、分给队友。';
   }
 
   @override
@@ -2630,7 +2630,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String nowDispatcher(String name) {
-    return '$name 现在是调度者。';
+    return '$name 现在是调度员。';
   }
 
   @override
@@ -2972,11 +2972,11 @@ class AppLocalizationsZh extends AppLocalizations {
       'Harness 自己会在接近模型上限时压缩对话；开新话题让每次调用都保持小而便宜。0 表示不自动开。';
 
   @override
-  String get setDispatcher => '设为调度者';
+  String get setDispatcher => '设为调度员';
 
   @override
   String setDispatcherTitle(String name) {
-    return '把 $name 设为调度者？';
+    return '把 $name 设为调度员？';
   }
 
   @override
@@ -3405,7 +3405,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get welcomeBody =>
-      '每个 Bot 都有自己的头像、人设、技能、应用和定时任务。Bot 之间可以互发消息，由一个调度者分派工作。';
+      '每个 Bot 都有自己的头像、人设、技能、应用和定时任务。Bot 之间可以互发消息，由一个调度员分派工作。';
 
   @override
   String get welcomeTitle => '组建你的 Bot 团队';
