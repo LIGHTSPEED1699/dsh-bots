@@ -38,7 +38,7 @@ export const privacyPage = () =>
   page(
     'DSH Bots 隐私政策 / Privacy Policy',
     `<h1>DSH Bots 隐私政策</h1>
-<p class="muted">生效日期：2026 年 12 月 23 日</p>
+<p class="muted">生效日期：2026 年 12 月 27 日</p>
 <p>DSH Bots 不要求注册账号，没有广告，不做统计分析，也不追踪你。</p>
 <h2>你的对话和任务</h2>
 <p>你的数据只在你自己添加的电脑和手机之间传输（通过 SSH，或 Tailscale 直连）。聊天、提问、任务、文件和用量不经过我们的服务器，由那台电脑上的 Bots 插件保存。</p>
@@ -47,8 +47,17 @@ export const privacyPage = () =>
 <h2>保存在手机上的东西</h2>
 <p>你添加的电脑（名称、地址、用户名、端口）、登录用的密钥或密码、电脑的主机指纹、配对得到的访问令牌，以及 App 的设置。密钥、密码和令牌存放在系统的安全存储里（iOS 钥匙串、Android Keystore）。删除电脑或卸载 App 时，这些都会删掉。</p>
 <h2>通知</h2>
-<p>如果你打开通知，手机会在我们的推送中转（<code>dshbots.cclsp.top</code>）登记一次。中转只保存：手机的推送令牌（苹果或 Google 发给 App 的）、平台（iOS 或 Android）、那台电脑用来签名的公钥，以及登记和最近一次送达的时间。</p>
-<p>通知的内容在你的电脑上加密，只有你的手机能解开；中转和苹果、Google 都只看到密文。中转不记录访问日志。你在 App 里关掉通知或删除电脑时，登记会删除；90 天没用过的登记也会自动删除。通知最终由苹果推送服务（APNs）或 Firebase Cloud Messaging 送达，它们按各自的隐私政策处理推送令牌。</p>
+<p>如果你打开通知，手机会在我们的推送中转（<code>dshbots.cclsp.top</code>）登记一次。中转只保存：手机的推送令牌（苹果、Google 或个推发给 App 的）、平台（iOS、Android，或 Android 上的个推）、那台电脑用来签名的公钥，以及登记和最近一次送达的时间。</p>
+<p>通知的内容在你的电脑上加密，只有你的手机能解开；中转和苹果、Google、个推都只看到密文。中转不记录访问日志。你在 App 里关掉通知或删除电脑时，登记会删除；90 天没用过的登记也会自动删除。通知最终由苹果推送服务（APNs）或 Firebase Cloud Messaging 送达，它们按各自的隐私政策处理推送令牌。</p>
+<h2>个推（仅 Android，由你选择）</h2>
+<p>没有 Google 服务的安卓手机收不到 Firebase 的通知。你可以在 App 的通知设置里改用个推，由每日互动股份有限公司提供。只有在你选了它并点「同意并使用」之后，App 才会启动「个推消息推送 SDK」；在那之前 SDK 不运行，也不收集任何信息。</p>
+<ul>
+<li>用途：生成这台手机的推送标识，并把通知送到这台手机。</li>
+<li>收集的信息：设备平台、厂商、品牌、型号和系统版本，设备标识（OAID、Android ID），运营商信息，网络和 WiFi 连接信息（含 DHCP）。连接个推的服务器时，对方能看到手机的 IP 地址。</li>
+<li>没有给它的：App 不申请电话状态、位置和读取已安装应用的权限，并关闭了 SDK 里 IMEI、IMSI、MAC、序列号、广告标识、基站和 IP 的可选采集，以及按位置推送、按应用推送、与其他 App 共用连接的功能；SDK 默认附带的「卓信 ID」没有打包进 App。</li>
+<li>停用：在通知设置里换回谷歌推送，SDK 就停用；卸载 App 也一样。</li>
+<li>个推的隐私政策：<a href="https://docs.getui.com/privacy/">docs.getui.com/privacy</a></li>
+</ul>
 <h2>相机和照片</h2>
 <p>App 只在你扫描配对二维码时使用相机，只在你给 bot 发图片时读取你选的照片，图片直接发到你的电脑。</p>
 <h2>儿童</h2>
@@ -57,7 +66,7 @@ export const privacyPage = () =>
 <p>政策有变化时会更新这个页面和上面的日期。有问题请在 <a href="${REPO}/issues">GitHub</a> 上提出。</p>
 <hr>
 <h1>DSH Bots Privacy Policy</h1>
-<p class="muted">Effective December 23, 2026</p>
+<p class="muted">Effective December 27, 2026</p>
 <p>DSH Bots needs no account, shows no ads, collects no analytics and does not track you.</p>
 <h2>Your conversations and tasks</h2>
 <p>Your data travels directly between your phone and the computers you add (over SSH, or straight over Tailscale). Chats, questions, tasks, files and usage never pass through our servers; on the computer, the Bots plugin keeps them.</p>
@@ -66,8 +75,17 @@ export const privacyPage = () =>
 <h2>What stays on your phone</h2>
 <p>The computers you add (name, address, user name, port), the key or password to sign in, each computer's host key fingerprint, access tokens from pairing, and the app's settings. Keys, passwords and tokens are kept in the system's secure storage (the iOS Keychain, the Android Keystore). Removing a computer or the app deletes them.</p>
 <h2>Notifications</h2>
-<p>If you turn notifications on, your phone registers once with our push relay (<code>dshbots.cclsp.top</code>). The relay keeps only: the phone's push token (issued to the app by Apple or Google), the platform (iOS or Android), the public key your computer signs with, and when it was registered and last delivered to.</p>
-<p>Notifications are encrypted on your computer so that only your phone can read them; the relay, Apple and Google see only ciphertext. The relay keeps no access logs. A registration is deleted when you turn notifications off or remove the computer in the app, and after 90 days without use. Notifications are delivered by the Apple Push Notification service or Firebase Cloud Messaging, which handle push tokens under their own privacy policies.</p>
+<p>If you turn notifications on, your phone registers once with our push relay (<code>dshbots.cclsp.top</code>). The relay keeps only: the phone's push token (issued to the app by Apple, Google or Getui), the platform (iOS, Android, or Getui on Android), the public key your computer signs with, and when it was registered and last delivered to.</p>
+<p>Notifications are encrypted on your computer so that only your phone can read them; the relay, Apple, Google and Getui see only ciphertext. The relay keeps no access logs. A registration is deleted when you turn notifications off or remove the computer in the app, and after 90 days without use. Notifications are delivered by the Apple Push Notification service or Firebase Cloud Messaging, which handle push tokens under their own privacy policies.</p>
+<h2>Getui (Android only, if you choose it)</h2>
+<p>Android phones without Google services cannot get notifications through Firebase. In the app's notification settings you can use Getui instead, a push service by Merit Interactive Co., Ltd. (每日互动股份有限公司) in China. The app starts Getui's push SDK only after you pick it and tap Agree and use; until then the SDK does not run and collects nothing.</p>
+<ul>
+<li>Purpose: to give this phone a push identifier and to deliver notifications to it.</li>
+<li>What it collects: the device's platform, manufacturer, brand, model and system version; device identifiers (OAID, Android ID); carrier information; network and Wi-Fi connection information (including DHCP). Getui's servers see the phone's IP address when it connects.</li>
+<li>What it is not given: the app does not ask for access to the phone's state, your location or your installed apps. It turns off the SDK's optional collection of IMEI, IMSI, MAC address, serial number, advertising ID, cell towers and IP address, and its pushes by location or by installed apps and connections shared with other apps. ZXID, which the SDK brings along by default, is left out of the app.</li>
+<li>Turning it off: going back to Google in the notification settings turns the SDK off, as does removing the app.</li>
+<li>Getui's privacy policy (Chinese): <a href="https://docs.getui.com/privacy/">docs.getui.com/privacy</a></li>
+</ul>
 <h2>Camera and photos</h2>
 <p>The app uses the camera only to scan a pairing code, and reads only the photos you pick to send to a bot; they go straight to your computer.</p>
 <h2>Children</h2>

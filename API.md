@@ -2026,8 +2026,8 @@ A comment line (`: ping`) every 25 s keeps the connection, and an SSH channel un
 Notifications are [Web Push](https://www.rfc-editor.org/rfc/rfc8030): the app registers the phone with the push relay
 (`relay/`, `https://dshbots.cclsp.top` unless `DSH_BOTS_PUSH_RELAY` names another) for this computer's VAPID key, which
 gives it an endpoint, and subscribes here with that endpoint and the phone's own keys. Bots encrypts each notification
-for that phone (RFC 8291, aes128gcm) and signs the request (VAPID, RFC 8292); the relay passes the ciphertext to APNs or
-FCM and cannot read it. A `404` or `410` from the relay drops the phone; one that kept failing for 14 days is dropped too.
+for that phone (RFC 8291, aes128gcm) and signs the request (VAPID, RFC 8292); the relay passes the ciphertext to APNs,
+FCM or (on Android phones where the person picked it) Getui, and cannot read it. A `404` or `410` from the relay drops the phone; one that kept failing for 14 days is dropped too.
 
 What is pushed, each to the phones whose `kinds` include it, and only while the person is away (the panel asked Harness's
 server for nothing in the last 20 s, or, on a Mac, the keyboard and mouse were idle for two minutes):
