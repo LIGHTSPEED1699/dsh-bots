@@ -21,7 +21,14 @@ abstract class NativePush {
   /// Asks for notification permission; whether it is granted.
   Future<bool> requestPermission();
 
-  /// The device token, and for iOS `production` or `sandbox`; null when the platform cannot give one.
+  /// The services this phone can take notifications from, and which one delivers.
+  Future<PushChannels> channels();
+
+  /// Has [channel] deliver from now on. For `getui` this starts its SDK, so only after the person agreed.
+  Future<void> setChannel(String channel);
+
+  /// The device token (of the service that delivers), and for iOS `production` or `sandbox`; null when the platform
+  /// cannot give one.
   Future<({String token, String env})?> token();
 
   /// Keeps [keys] for notifications from relay endpoint [id] (the `s` of a push), on [computerId].
@@ -42,6 +49,17 @@ abstract class NativePush {
   /// Where a tapped notification leads (`computer`, `kind`, `bot`, `ask`, `task`, `msg`, `topic`): the one that
   /// opened the app first, then each tap while it runs.
   Stream<Map<String, String>> taps();
+}
+
+/// Android has two ways for notifications to arrive: `fcm` (Google), and `getui`, for phones without Google services,
+/// which the person picks and agrees to. iOS has one, and nothing to pick.
+class PushChannels {
+  const PushChannels({this.channel = '', this.available = const []});
+  final String channel;
+  final List<String> available;
+
+  bool get getui => channel == 'getui';
+  bool get offersGetui => available.contains('getui');
 }
 
 /// What a computer said about notifications (`GET mobile/push`).
@@ -134,7 +152,8 @@ class PushRegistration {
 class PushException implements Exception {
   const PushException(this.code, [this.detail = '']);
 
-  /// `permission`, `token`, `nogms` (Android without Google Play services), `relay`, `computer`.
+  /// `permission`, `token`, `nogms` (Android without Google Play services), `relay`, `nogetui` (the relay does not
+  /// deliver through Getui), `computer`.
   final String code;
   final String detail;
 
@@ -204,9 +223,16 @@ class PushRegistrar {
     if (!granted) throw const PushException('permission');
     final t = await native.token();
     if (t == null) throw const PushException('token');
-    final env = native.platform == 'ios' ? t.env : 'fcm';
+    // What the relay calls this phone: it delivers to an Android phone through FCM, or through Getui.
+    final platform = (await native.channels()).getui ? 'getui' : native.platform;
+    final env = platform == 'ios' ? t.env : (platform == 'getui' ? 'getui' : 'fcm');
 
     var reg = await registration(computerId);
+    if (reg != null && reg.platform != platform) {
+      // The person picked the other service: the old registration goes everywhere, or notifications would come twice.
+      await disable(computerId, api: api);
+      reg = null;
+    }
     if (reg != null && reg.relay != info.relay) {
       await _forget(reg);
       reg = null;
@@ -229,17 +255,19 @@ class PushRegistrar {
     }
     if (reg == null) {
       final (status, json) = await _relay('POST', '${info.relay}/v1/endpoints', body: {
-        'platform': native.platform,
+        'platform': platform,
         'token': t.token,
         if (native.platform == 'ios') 'env': env,
         'vapid': info.vapid,
       });
+      // A relay from before Getui, or one without its keys.
+      if (status == 400 && platform == 'getui') throw PushException('nogetui', '${json['detail'] ?? ''}');
       final id = json['id'], secret = json['secret'], endpoint = json['endpoint'];
       if (status != 201 || id is! String || secret is! String || endpoint is! String) {
         throw PushException('relay', '$status ${json['detail'] ?? ''}'.trim());
       }
       final keys = PushKeys.generate();
-      reg = PushRegistration(computerId: computerId, id: id, secret: secret, endpoint: endpoint, relay: info.relay, vapid: info.vapid, token: t.token, env: env, platform: native.platform, keys: keys);
+      reg = PushRegistration(computerId: computerId, id: id, secret: secret, endpoint: endpoint, relay: info.relay, vapid: info.vapid, token: t.token, env: env, platform: platform, keys: keys);
       await native.saveKeys(id, computerId, keys);
       await _save(reg);
     }

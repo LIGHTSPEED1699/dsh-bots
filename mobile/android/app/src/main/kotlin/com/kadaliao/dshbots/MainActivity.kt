@@ -53,6 +53,17 @@ class MainActivity : FlutterActivity() {
                         }
                     }
                     "token" -> token(store, result)
+                    "channels" -> result.success(mapOf("channel" to channelOf(store), "available" to channels()))
+                    "setChannel" -> {
+                        val to = (call.arguments as? Map<*, *>)?.get("channel") as? String
+                        if (to == null || to !in channels()) {
+                            result.error("args", "channel", null)
+                        } else {
+                            store.channel = to
+                            if (to == "getui") GetuiPush.start(this@MainActivity) else GetuiPush.stop(this@MainActivity)
+                            result.success(null)
+                        }
+                    }
                     "saveKeys" -> {
                         val a = call.arguments as? Map<*, *>
                         val id = a?.get("id") as? String
@@ -90,6 +101,7 @@ class MainActivity : FlutterActivity() {
             }
         }
         PushService.ensureChannels(this)
+        if (channelOf(store) == "getui") GetuiPush.start(this) else GetuiPush.stop(this)
         // Files (`dshbots/files`, lib/ui/file_preview.dart): `preview { path }` opens a downloaded file in the app that
         // opens its type; false when there is none (or for APKs, which fall back to the share sheet).
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "dshbots/files").setMethodCallHandler { call, result ->
@@ -170,7 +182,17 @@ class MainActivity : FlutterActivity() {
         return "denied"
     }
 
+    /** The services this build can take notifications from. */
+    private fun channels(): List<String> =
+        listOfNotNull("fcm".takeIf { FirebaseApp.getApps(this).isNotEmpty() }, "getui".takeIf { GetuiPush.configured(this) })
+
+    /** The one that delivers; FCM again when an update of the app has no Getui any more. */
+    private fun channelOf(store: PushStore): String = store.channel.takeIf { it != "getui" || GetuiPush.configured(this) } ?: "fcm"
+
     private fun token(store: PushStore, result: MethodChannel.Result) {
+        if (channelOf(store) == "getui") {
+            return GetuiPush.clientId(this) { id -> result.success(id?.let { mapOf("token" to it, "env" to "getui") }) }
+        }
         // No Firebase project configured (res/values/firebase.xml): no notifications on Android.
         if (FirebaseApp.getApps(this).isEmpty()) return result.success(null)
         // No Google Play services (most phones sold in China): FCM cannot deliver anything here.

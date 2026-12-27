@@ -4,7 +4,7 @@ import android.content.Context
 import android.util.Base64
 import org.json.JSONObject
 
-/** The keys per relay endpoint, and the FCM token, in the app's private storage (the service reads them while the app is closed). */
+/** The keys per relay endpoint, which service delivers, and its token, in the app's private storage (the service reads them while the app is closed). */
 class PushStore(context: Context) {
     private val prefs = context.getSharedPreferences("dshbots_push", Context.MODE_PRIVATE)
 
@@ -27,6 +27,20 @@ class PushStore(context: Context) {
     fun delete(id: String) {
         prefs.edit().remove("keys.$id").apply()
     }
+
+    /** Who delivers notifications: `fcm`, or `getui` once the person picked it. */
+    var channel: String
+        get() = prefs.getString("channel", null) ?: "fcm"
+        set(value) {
+            prefs.edit().putString("channel", value).apply()
+        }
+
+    /** This phone's id with Getui. */
+    var getuiId: String?
+        get() = prefs.getString("getuiId", null)
+        set(value) {
+            prefs.edit().putString("getuiId", value).apply()
+        }
 
     var token: String?
         get() = prefs.getString("token", null)

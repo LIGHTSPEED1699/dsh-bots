@@ -1,9 +1,23 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
     <uses-permission android:name="android.permission.INTERNET"/>
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
+    <!-- Asked for by Getui's SDK, not needed for push: without them it cannot read the phone's identity, where it is
+         (nor the Wi-Fi's name, which takes location) or which apps are installed. -->
+    <uses-permission android:name="android.permission.READ_PHONE_STATE" tools:node="remove"/>
+    <uses-permission android:name="android.permission.GET_TASKS" tools:node="remove"/>
+    <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" tools:node="remove"/>
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" tools:node="remove"/>
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" tools:node="remove"/>
+    <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" tools:node="remove"/>
+    <uses-permission android:name="com.vivo.notification.permission.BADGE_ICON" tools:node="remove"/>
+    <uses-permission android:name="com.oplus.notification.permission.BADGE_DIGITAL" tools:node="remove"/>
+    <!-- The SDK's manifest would also allow plain HTTP for the whole app. -->
     <application
         android:label="DSH Bots"
+        android:usesCleartextTraffic="false"
+        tools:replace="android:label,android:usesCleartextTraffic"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity
@@ -36,6 +50,33 @@
                 <action android:name="com.google.firebase.MESSAGING_EVENT"/>
             </intent-filter>
         </service>
+        <!-- Getui (GetuiPush.kt), for phones without Google services. Every part of its SDK is disabled here, so none of
+             its code runs, until the person picks Getui and agrees; and other apps can start none of it (the SDK's own
+             manifest lets apps that carry it wake each other). -->
+        <service
+            android:name=".GetuiPushService"
+            android:enabled="false"
+            android:exported="false"
+            android:label="PushService"
+            android:process=":pushservice" />
+        <service
+            android:name=".GetuiIntentService"
+            android:enabled="false"
+            android:exported="false" />
+        <service android:name="com.igexin.sdk.PushService" tools:node="remove" />
+        <service android:name="com.igexin.sdk.GTIntentService" tools:node="remove" />
+        <service android:name="com.igexin.sdk.GService" tools:node="remove" />
+        <activity android:name="com.igexin.sdk.GetuiActivity" tools:node="remove" />
+        <activity android:name="com.igexin.sdk.PopupActivity" tools:node="remove" />
+        <service
+            android:name="com.getui.gtc.GtcService"
+            android:enabled="false"
+            android:exported="false" />
+        <provider
+            android:name="com.getui.gtc.base.GtcProvider"
+            android:authorities="${applicationId}.getui.gtc.provider"
+            android:enabled="false"
+            android:exported="false" />
         <!-- A handed-over file opened in the app that opens its type (MainActivity, `dshbots/files`). -->
         <provider
             android:name=".PreviewFileProvider"

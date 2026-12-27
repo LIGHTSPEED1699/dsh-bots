@@ -6080,6 +6080,84 @@ abstract class AppLocalizations {
   /// **'Use Feishu'**
   String get pushUseFeishu;
 
+  /// No description provided for @pushNoGmsGetui.
+  ///
+  /// In en, this message translates to:
+  /// **'This phone has no Google Play services, so Google\'s notifications cannot reach it (as on most Android phones sold in China). Use Getui instead, or connect Bots to Feishu, which reminds you there even when this app is not running.'**
+  String get pushNoGmsGetui;
+
+  /// No description provided for @pushUseGetui.
+  ///
+  /// In en, this message translates to:
+  /// **'Use Getui'**
+  String get pushUseGetui;
+
+  /// No description provided for @pushVia.
+  ///
+  /// In en, this message translates to:
+  /// **'Delivered by'**
+  String get pushVia;
+
+  /// No description provided for @pushViaFcm.
+  ///
+  /// In en, this message translates to:
+  /// **'Google (FCM)'**
+  String get pushViaFcm;
+
+  /// No description provided for @pushViaFcmHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Needs Google Play services on the phone'**
+  String get pushViaFcmHint;
+
+  /// No description provided for @pushViaGetui.
+  ///
+  /// In en, this message translates to:
+  /// **'Getui'**
+  String get pushViaGetui;
+
+  /// No description provided for @pushViaGetuiHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Works without Google services. Nothing arrives once the system has stopped the app: let DSH Bots start by itself and run in the background in the phone\'s settings.'**
+  String get pushViaGetuiHint;
+
+  /// No description provided for @pushGetuiTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Get notifications through Getui?'**
+  String get pushGetuiTitle;
+
+  /// No description provided for @pushGetuiBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Getui is a third-party push service in China. If you agree, the app starts Getui\'s SDK, which collects this phone\'s brand and model, system version, carrier, network state and device identifiers (OAID, Android ID) to deliver notifications to it. The app gives it no permission to read the IMEI, your location or your installed apps.\n\nWhat notifications say stays encrypted; Getui cannot read it.\n\nOnce the system has stopped the app, notifications wait until you open it again.\n\nYou can go back to Google at any time; Getui\'s SDK is then turned off.'**
+  String get pushGetuiBody;
+
+  /// No description provided for @pushPrivacy.
+  ///
+  /// In en, this message translates to:
+  /// **'DSH Bots privacy policy'**
+  String get pushPrivacy;
+
+  /// No description provided for @pushGetuiPrivacy.
+  ///
+  /// In en, this message translates to:
+  /// **'Getui\'s privacy policy (Chinese)'**
+  String get pushGetuiPrivacy;
+
+  /// No description provided for @pushGetuiAgree.
+  ///
+  /// In en, this message translates to:
+  /// **'Agree and use'**
+  String get pushGetuiAgree;
+
+  /// No description provided for @pushRelayNoGetui.
+  ///
+  /// In en, this message translates to:
+  /// **'The push relay this computer uses does not deliver through Getui. Update or configure the relay, or go back to Google.'**
+  String get pushRelayNoGetui;
+
   /// No description provided for @updateCheck.
   ///
   /// In en, this message translates to:

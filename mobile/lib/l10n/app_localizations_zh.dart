@@ -3465,6 +3465,48 @@ class AppLocalizationsZh extends AppLocalizations {
   String get pushUseFeishu => '接到飞书';
 
   @override
+  String get pushNoGmsGetui =>
+      '这台手机没有谷歌服务，收不到谷歌推送（国内多数安卓手机都是这样）。可以改用个推；也可以把 Bots 接到飞书，在飞书里收提醒，App 没在运行时也收得到。';
+
+  @override
+  String get pushUseGetui => '改用个推';
+
+  @override
+  String get pushVia => '用什么送达';
+
+  @override
+  String get pushViaFcm => '谷歌推送（FCM）';
+
+  @override
+  String get pushViaFcmHint => '手机要有谷歌服务';
+
+  @override
+  String get pushViaGetui => '个推';
+
+  @override
+  String get pushViaGetuiHint =>
+      '不需要谷歌服务。App 被系统清理后收不到，请在系统设置里允许 DSH Bots 自启动和后台运行。';
+
+  @override
+  String get pushGetuiTitle => '用个推接收通知？';
+
+  @override
+  String get pushGetuiBody =>
+      '个推是国内的第三方推送服务。同意后，App 会启动个推的 SDK，由它收集这台手机的品牌型号、系统版本、运营商、网络状态和设备标识（OAID、Android ID），用来把通知送到这台手机。App 没有给它读取 IMEI、位置和已安装应用的权限。\n\n通知内容照样是加密的，个推看不到。\n\nApp 被系统清理后，通知要等下次打开 App 才能收到。\n\n随时可以换回谷歌推送，换回后个推的 SDK 就停用。';
+
+  @override
+  String get pushPrivacy => 'DSH Bots 隐私政策';
+
+  @override
+  String get pushGetuiPrivacy => '个推隐私政策';
+
+  @override
+  String get pushGetuiAgree => '同意并使用';
+
+  @override
+  String get pushRelayNoGetui => '这台电脑用的推送中转不支持个推。请升级或配置中转，或者换回谷歌推送。';
+
+  @override
   String get updateCheck => '检查更新';
 
   @override

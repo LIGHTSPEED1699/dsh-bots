@@ -6,6 +6,11 @@ val uploadKey = Properties().apply {
     rootProject.file("key.properties").takeIf { it.exists() }?.inputStream()?.use { load(it) }
 }
 
+// The Getui app (`appId=…`), when android/getui.properties names it (not committed). Without it, the app offers no Getui.
+val getui = Properties().apply {
+    rootProject.file("getui.properties").takeIf { it.exists() }?.inputStream()?.use { load(it) }
+}
+
 plugins {
     id("com.android.application")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
@@ -34,6 +39,7 @@ android {
         // flag during build.
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        manifestPlaceholders["GETUI_APPID"] = getui.getProperty("appId", "").trim()
     }
 
     signingConfigs {
@@ -75,6 +81,10 @@ dependencies {
     // Firebase starts only when res/values/firebase.xml names a project.
     implementation(platform("com.google.firebase:firebase-bom:35.2.0"))
     implementation("com.google.firebase:firebase-messaging")
+    // For phones without Google services (GetuiPush.kt): off until the person picks it and agrees. Left out: ZXID, a
+    // device identifier for advertising that the SDK brings along and push does not need.
+    implementation("com.getui:gtsdk:3.3.18.0") { exclude(group = "com.zxid.sdk") }
+    implementation("com.getui:gtc:3.3.5.0")
     implementation("androidx.core:core-ktx:1.18.0")
     testImplementation("junit:junit:4.13.2")
 }

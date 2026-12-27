@@ -8,7 +8,7 @@ import 'webpush.dart';
 
 /// The `dshbots/push` channel: ios/Runner/PushPlugin.swift (the keys go to the Keychain group the Notification
 /// Service Extension shares, which decrypts each notification before it is shown) and, on Android, MainActivity.kt
-/// (the keys go to the app's private storage, where PushService.kt decrypts what FCM delivers).
+/// (the keys go to the app's private storage, where PushService.kt decrypts what FCM or Getui delivers).
 class ChannelNativePush implements NativePush {
   ChannelNativePush(this.platform) {
     _channel.setMethodCallHandler((call) async {
@@ -28,6 +28,17 @@ class ChannelNativePush implements NativePush {
   @override
   Future<bool> requestPermission() async =>
       await _channel.invokeMethod<bool>('requestPermission', {'provisional': const bool.fromEnvironment('PUSH_PROVISIONAL')}) ?? false;
+
+  @override
+  Future<PushChannels> channels() async {
+    if (platform != 'android') return const PushChannels();
+    final r = await _channel.invokeMapMethod<String, Object?>('channels');
+    final available = r?['available'];
+    return PushChannels(channel: '${r?['channel'] ?? 'fcm'}', available: [if (available is List) for (final c in available) '$c']);
+  }
+
+  @override
+  Future<void> setChannel(String channel) => _channel.invokeMethod('setChannel', {'channel': channel});
 
   @override
   Future<({String token, String env})?> token() async {
@@ -68,5 +79,5 @@ class ChannelNativePush implements NativePush {
   }
 }
 
-/// This platform's notifications (on Android, `token` is null until a Firebase project is configured).
+/// This platform's notifications (on Android, `token` is null without a Firebase project or a Getui app).
 ChannelNativePush? platformPush() => Platform.isIOS ? ChannelNativePush('ios') : Platform.isAndroid ? ChannelNativePush('android') : null;

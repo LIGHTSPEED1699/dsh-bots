@@ -25,8 +25,8 @@ iPhone 版在 App Store（[DSH Bots](https://apps.apple.com/app/id6843223617)）
 ## 通知
 
 电脑上的 Bots 在有人要你回答、审批，任务失败或卡住，或者 bot 回复你的时候推送通知（你正在电脑前时不推）。
-内容在电脑上用这台手机给的密钥加密（Web Push，RFC 8291），经推送中转（`relay/`，现在部署在 `dshbots.cclsp.top`）交给 APNs / FCM。
-中转和苹果、Google 只看到密文，由手机自己解密后显示：
+内容在电脑上用这台手机给的密钥加密（Web Push，RFC 8291），经推送中转（`relay/`，现在部署在 `dshbots.cclsp.top`）交给 APNs / FCM / 个推。
+中转和苹果、Google、个推只看到密文，由手机自己解密后显示：
 
 - iOS：通知服务扩展（`ios/NotificationService/`）解密。密钥放在 App 和扩展共用的钥匙串组 `group.com.kadaliao.dshbots` 里，
   解密代码两边共用（`ios/Shared/WebPush.swift`）。App 这一侧是 `ios/Runner/PushPlugin.swift`（权限、设备令牌、点开后跳到哪）。
@@ -36,7 +36,12 @@ iPhone 版在 App Store（[DSH Bots](https://apps.apple.com/app/id6843223617)）
   这个文件不进仓库（`android/.gitignore`），发版构建前在本机生成；Firebase 项目是 `dsh-bots-420d5`。
 - Dart 一侧：`lib/push/`。每次连上电脑，先到中转登记一次（之后只在令牌变了时更新），再在电脑上订阅（`mobile/push/subscribe`）。
   每台电脑可以单独关通知、选通知种类，在「电脑」页每台电脑的菜单里。删除电脑时注销登记。
-- 没有 Google 服务的安卓手机（国内多数）收不到 FCM。App 发现这种情况，在通知设置里说明，并给一个「接到飞书」按钮：Bots 接上飞书后，提问、审批和汇报发到飞书。
+- 没有 Google 服务的安卓手机（国内多数）收不到 FCM。App 发现这种情况，在通知设置里说明，并给两个按钮：「改用个推」和「接到飞书」（Bots 接上飞书后，提问、审批和汇报发到飞书）。
+- 个推（`GetuiPush.kt`）：中转把同一份密文作为透传消息交给个推，`GetuiIntentService` 收到后走同一个 `PushService.show()` 解密显示。只在 App 进程还在时能收到；被系统杀掉后，个推最多留三天，等 App 再启动时送达。没有接各手机厂商的通道。
+  - SDK 是闭源的，所以默认完全不运行：它的组件在清单里全部禁用、不导出，用户在通知设置里选了个推并点「同意并使用」才启用；换回谷歌推送就再禁用。
+  - 去掉了 SDK 自带的定位、读取电话状态、查询全部应用等权限，去掉了它捆绑的卓信 ID（广告用的设备标识），关掉了按位置和按应用推送、与其他 App 共用连接、IMEI / MAC / IP 等可选采集。升级 SDK 后用 `aapt2 dump permissions` 再核对一次。
+  - 应用 ID 写在 `android/getui.properties`（一行 `appId=…`，不进仓库），没有这个文件时 App 里不出现个推。AppKey 和 MasterSecret 只放在中转服务器上（`GETUI_*`）。个推应用名是 `DSHBots`。
+  - 先部署中转再发 App：老中转不认识个推，App 会提示「推送中转不支持个推」。
 
 Xcode 工程里的扩展 target 是 `ios/add_push_target.rb` 加的（只需运行一次，留着备查）。
 
@@ -90,6 +95,7 @@ flutter build apk --debug               # 需要 Android SDK 和 JDK
 - **Android**：`flutter build apk --release`，打 `app-v<版本号>` tag 放到 GitHub 发布页。
   - 每版必须附带 APK 文件，命名为 `DSH-Bots-<版本号>.apk`（建议同时上传 `DSH-Bots-<版本号>.apk.sha256`；App 校验时优先用 GitHub Releases API 返回的资产 `digest`，缺失时回退读取同名的 `.sha256` 文件）。
   - 签名密钥由 `android/key.properties` 指定（`storeFile`、`storePassword`、`keyAlias`、`keyPassword`，不进仓库）；没有它时用调试密钥签名，那样的包不能发。之后每一版都要用同一把密钥签，换了密钥已装的用户就没法覆盖升级。
+  - 打包前确认 `android/app/src/main/res/values/firebase.xml` 和 `android/getui.properties` 都在，缺了哪个，对应的推送就不可用。
   - 每次发版必须让 `pubspec.yaml` 里 `version` 的 `+` 后构建号（`versionCode`）严格递增，否则 Android 系统会拒绝覆盖安装。
 
 代码结构：

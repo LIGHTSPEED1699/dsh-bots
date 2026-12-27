@@ -18,14 +18,17 @@ final pushRegistrarProvider = Provider<PushRegistrar?>((ref) {
   return native == null ? null : PushRegistrar(native: native, secrets: ref.watch(secretsProvider));
 });
 
+/// Which services can deliver on this phone, and which one does.
+final pushChannelsProvider = FutureProvider<PushChannels>((ref) async => await ref.watch(nativePushProvider)?.channels() ?? const PushChannels());
+
 /// One computer's notifications on this phone: whether they are on, which kinds, and how turning them on went.
 class PushState {
   const PushState({this.on = true, this.kinds = kPushKinds, this.outcome = ''});
   final bool on;
   final List<String> kinds;
 
-  /// `on`, `off`, `later` (on at the next connection), `permission`, `token`, `relay`, `computer`, `unsupported`,
-  /// `error`, or '' (not tried yet).
+  /// `on`, `off`, `later` (on at the next connection), `permission`, `token`, `nogms`, `relay`, `nogetui`, `computer`,
+  /// `unsupported`, `error`, or '' (not tried yet).
   final String outcome;
 
   PushState copyWith({bool? on, List<String>? kinds, String? outcome}) => PushState(on: on ?? this.on, kinds: kinds ?? this.kinds, outcome: outcome ?? this.outcome);
@@ -103,6 +106,18 @@ class PushNotifier extends Notifier<Map<String, PushState>> {
     final s = await load(id);
     final api = _apiOf(id);
     if (s.on && api != null) await sync(id, api);
+  }
+
+  /// Has another service deliver (`fcm`, or `getui` once the person agreed), for every computer: the connected one
+  /// right away, the others when they are next connected.
+  Future<void> setChannel(String channel) async {
+    final native = ref.read(nativePushProvider);
+    if (native == null) return;
+    await native.setChannel(channel);
+    ref.invalidate(pushChannelsProvider);
+    final id = ref.read(computersProvider).value?.active?.id;
+    final api = id == null ? null : _apiOf(id);
+    if (id != null && api != null) await sync(id, api);
   }
 
   /// Asks [id] to send this phone a test notification; whether it went out.
