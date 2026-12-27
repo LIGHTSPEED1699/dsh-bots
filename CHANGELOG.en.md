@@ -5,7 +5,7 @@
 What changed in each version of Bots, newest first, and what to do after upgrading. Bots tells you when a new
 version is out ([Updates](docs/guide.en.md#updates)).
 
-## Unreleased
+## 0.39.1 — 2026-12-27
 
 - **Android phones without Google services can get notifications in the app.** Most Android phones sold in mainland China had to rely on Feishu. The app's notification settings now have **Use Getui**, which starts after you tap **Agree and use** and can be switched back at any time. Notifications are still encrypted on your computer and Getui cannot read them; it collects the phone's model, system version, carrier, network state and device identifiers, and does not run unless you pick it. Nothing arrives once the system has stopped the app, until you open it again: let DSH Bots start by itself and run in the background, or keep using Feishu. Needs version 1.0.5 of the Android app, but no new version of Bots; if you run your own push relay, update it and give it a Getui app's keys. See [Bots on your phone](docs/guide.en.md#bots-on-your-phone).
 - **The phone app can stop a bot, search the chats and take a key.** While a bot works in a chat or thread, its row has **Stop** at the right, and what was stopped is marked **Stopped**. A search box at the top of **Chat** finds bots and what you and they said; tapping a message opens its chat there, however old it is. A bot that lacks a key shows the same card in the chat and on the task page: fill the key in on the phone, then tap **Tell it to go on**. Needs version 1.0.4 of the app; stop and search also need Bots 0.39.0 or later on the computer. See [Bots on your phone](docs/guide.en.md#bots-on-your-phone).
