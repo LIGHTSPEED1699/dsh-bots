@@ -325,8 +325,8 @@ up), and several messages (you ask, then add "include the UK in the Europe one",
   Cards you mark done yourself and cards already done before the upgrade count as read. Archived cards are excluded.
   Work that depends on a card can start as soon as it finishes, even before you review it. The mobile app's board also
   shows a **To review** tab and puts the unreviewed count on the **Board** tab icon; opening a loaded card in the
-  foreground on your phone marks it reviewed on the host so both the phone and web panel stay in sync (available in the
-  next mobile app release).
+  foreground on your phone marks it reviewed on the host so both the phone and web panel stay in sync (from version
+  1.0.3 of the app; 1.0.4 on iPhone).
 - **The numbers in the sidebar.** Beside **Requests** and **Tasks**, the red number is what waits for you and the grey one
   what is in progress; what waits for you is left out of the grey one. Hover to read what each stands for. Where the
   sidebar is too narrow for both, only the red one stays.

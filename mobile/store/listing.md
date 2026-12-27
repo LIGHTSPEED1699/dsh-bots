@@ -12,10 +12,10 @@ App Store Connect 和 Google Play 上填的文字。主语言是简体中文，�
 电脑上的 Bots 团队在做什么、在等你回答什么，手机上随时看、随时回。没有电脑也能先看演示。
 
 **描述**：
-DSH Bots 是 DeepSeek Harness 上 Bots 插件的手机客户端。手机经 SSH 或 Tailscale 连上装了 Bots 的电脑，面板上能做的事，手机上都能做：
+DSH Bots 是 DeepSeek Harness 上 Bots 插件的手机客户端。手机扫码或经 SSH 连上装了 Bots 的电脑（同一局域网、Tailscale 都行），面板上常做的事，手机上都能做：
 
-- 聊天：和每个 bot 说话，发图片和文件，在讨论串里接着聊。
-- 待处理：回答 bot 的提问，批准它要用的工具。
+- 聊天：和每个 bot 说话，发图片和文件，在讨论串里接着聊；搜聊天记录，bot 跑偏了就叫停。
+- 待处理：回答 bot 的提问，批准它要用的工具，填上应用缺的 Key。
 - 看板：卡片、项目和任务，开始、完成、停止、重试。
 - 团队：雇用模板团队，新建 bot，改资料、技能、应用和定时任务。
 - 记忆和用量：共享笔记、每个 bot 的记忆，各个 bot 用了多少。
@@ -40,10 +40,10 @@ AI,智能体,机器人,团队,看板,任务,助手,自动化,SSH,Tailscale,Bots,
 See what your Bots team is doing and what it is waiting on you for, and answer from anywhere. No computer yet? Try the demo.
 
 **Description**:
-DSH Bots is the phone app for the Bots plugin of DeepSeek Harness. Connect your phone to the computer running Bots, over SSH or Tailscale, and do on the phone what the panel does:
+DSH Bots is the phone app for the Bots plugin of DeepSeek Harness. Connect your phone to the computer running Bots by scanning a code (on the same network or over Tailscale) or over SSH, and do on the phone what you do most in the panel:
 
-- Chat: talk to each bot, send pictures and files, carry on in threads.
-- Waiting: answer the bots' questions and approve the tools they want to use.
+- Chat: talk to each bot, send pictures and files, carry on in threads; search the chats, and stop a bot on the wrong track.
+- Waiting: answer the bots' questions, approve the tools they want to use, and fill in the key an app lacks.
 - Board: cards, projects and tasks; start, finish, stop, retry.
 - Teams: hire a team from a template, add bots, edit profiles, skills, apps and scheduled tasks.
 - Memory and usage: shared notes, each bot's memory, what each bot used.

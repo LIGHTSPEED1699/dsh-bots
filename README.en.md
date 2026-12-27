@@ -22,7 +22,7 @@ handing out work to the phone app and Feishu, one topic per episode, two to thre
   default, so a bot's own chat stays free for you. A watchdog checks every 5 minutes: it retries passing errors,
   asks a quiet task for a report and flags the ones that stall. A task that is blocked, fails or stalls goes to
   the bot that handed it out first, and to you only when that does not help; a sub-task's trouble stays with the task
-  that opened it. Work still goes out when a model fills in a report status it does not need.
+  that opened it. What needs your approval waits for you; choose "Always allow" and the bot stops asking about that exact step.
 - **A board.** Every request is a card, numbered within its project (`OPC-12`), and a card can wait for others; drag
   one from To do to In progress and work starts.
 - **A chat that reads like a chat app.** Reply to any message to open a thread, where the bot sees that message and
@@ -31,25 +31,29 @@ handing out work to the phone app and Feishu, one topic per episode, two to thre
   or an answer of your own, which stays put as new messages arrive.
   Send pictures and reference any file on your computer; the files a bot hands you show as
   cards and preview beside the chat (Markdown fills the preview pane width as you resize it). The panel shows an unread count for each bot’s main chat and a divider at the first unread reply;
-  while a bot is working, click its live status row to expand the current turn’s steps and timings in place without opening its Harness session. The panel follows Harness's light and dark appearance.
+  while a bot is working, click its live status row to expand the current turn’s steps and timings in place without opening its Harness session, or **Stop** when it is on the wrong track. The search box in the sidebar finds bots, and what you and they said. The panel follows Harness's light and dark appearance.
 - **Memory that builds up.** Four layers of notes (a bot's own, global, squad, project), written after each piece of
-  work and tidied every night, all yours to read and edit in the panel.
+  work and tidied every night, all yours to read and edit in the panel; a tidy that got it wrong can be undone.
 - **Each bot on its own model.** The models Harness already has, any OpenAI-, Anthropic- or Gemini-compatible
-  endpoint, the Codex CLI's sign-in, or Claude Code and the Antigravity CLI running a bot themselves.
-- **Connected to the tools you use.** The library has more than twenty apps (GitHub, Stripe, Feishu, Notion,
-  Sentry…) and takes any MCP server, with each key entered once for the whole team. Skills come from the ones
+  endpoint, the Codex CLI's sign-in, or Claude Code and the Antigravity CLI running a bot themselves. Set a fallback
+  model and a task carries on with it when the first one runs out of quota.
+- **Connected to the tools you use.** The library has about thirty apps (GitHub, Stripe, Feishu, Notion,
+  Sentry…) and takes any MCP server, with each key entered once for the whole team; a bot that lacks a key
+  gives you a card to fill it in. Skills come from the ones
   installed in Harness or from GitHub. Label a GitHub issue and the team picks it up; scripts and tools on
   your computer hand out work and follow it through a hook, added on a bot's Connections tab.
 - **Usage you can read.** Tokens and estimated cost by bot, model, task and day.
+- **Easy to back up and move.** Export one bot, a few or all of them to a file and import it on another computer, with
+  their memory if you like and never with a key.
 - **Your data on your own computer.** Every place Bots goes online is listed under
   [What it stores and sends](https://github.com/kadaliao/dsh-bots/blob/main/docs/guide.en.md#what-it-stores-and-sends).
 
 ## On your phone
 
 Get the **DSH Bots** app: for iPhone on the [App Store](https://apps.apple.com/app/id6843223617), for Android the APK
-on the [releases page](https://github.com/kadaliao/dsh-bots/releases). The phone does what the panel does: chat with
-each bot, send pictures, carry on in threads, answer questions and approve tools, and see the board, tasks, memory,
-usage and apps. The app follows your phone's light and dark appearance.
+on the [releases page](https://github.com/kadaliao/dsh-bots/releases). The phone does what you do most in the panel:
+chat with each bot, send pictures, carry on in threads, stop a bot, search the chats, answer questions, approve tools,
+fill in the key an app lacks, and see the board, tasks, memory, usage and apps. The app follows your phone's light and dark appearance.
 
 ![The phone app: the bot list, a chat, what waits for you, and the board](https://raw.githubusercontent.com/kadaliao/dsh-bots/main/docs/en-mobile.png)
 
@@ -115,7 +119,7 @@ Every request is a card. **Waiting for you** holds questions, approvals and work
 When the team finishes a request, the card goes to **To review**. The sidebar counts the results you haven’t opened.
 Beside **Requests** and **Tasks** there, the red number is what waits for you and the grey one what is in progress.
 Open a card to see the result (newest first with delivered files and the latest unfolded, collapsible original words, a panel beside it with all its tasks and their sub-tasks, as a list or as a tree of who handed work to whom, and Outputs beside History) — or click **Mark read** on the card itself, or on the final delivery in chat — and it moves to **Done**. Switch off **Show progress** to leave the latest report out of the cards; those waiting for you keep it. Cards you mark done yourself go straight to **Done**.
-The mobile app's board also has a **To review** tab and bottom-bar count, and opening a card on your phone syncs its reviewed status both ways with the web panel (available in the next mobile app release).
+The mobile app's board also has a **To review** tab and bottom-bar count, and opening a card on your phone syncs its reviewed status both ways with the web panel.
 
 ![Board](https://raw.githubusercontent.com/kadaliao/dsh-bots/main/docs/en-board.png)
 
@@ -123,7 +127,7 @@ The mobile app's board also has a **To review** tab and bottom-bar count, and op
 
 Add **Feishu / Lark**, **Telegram**, **Slack** or **Discord** under **Apps** and connect it to the dispatcher: what
 you send the chat bot goes to the team as if you typed it in the panel, and the result comes back to the chat you
-asked in; when a bot needs you to choose, it asks there too, and you reply with a number, away from the computer.
+asked in; when a bot needs you to choose, it asks there too, and you reply with a number, away from the computer. Pictures and files go both ways.
 Harness connects out to each of them, so the computer needs no public address, and only the people you
 paired can talk to it. The setup steps for each app (Feishu scopes, the Slack manifest) are in the
 [guide](https://github.com/kadaliao/dsh-bots/blob/main/docs/guide.en.md#message-your-team-from-feishu-telegram-slack-or-discord).
