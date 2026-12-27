@@ -138,7 +138,7 @@ them. The search starts at two letters or digits, or one Chinese character. It c
 other, replies in threads and the names of attached files, but not what bots say among themselves, what is on the Tasks
 pages or the text inside files. Bots keeps about the latest 5,000 messages; older ones are gone. Press Esc or click **×** in
 the box to clear it. For cards on the board, use the board's own search box.
-In the phone app the search box is at the top of **Chat** and works the same (in versions after 1.0.3).
+In the phone app the search box is at the top of **Chat** and works the same (from version 1.0.4 of the app).
 
 On wide screens, drag the edge of the Bots navigation, thread or file preview to resize it. You can also Tab to the
 divider and use the left and right arrow keys, or press Home or End for the smallest or largest width. The chat itself
@@ -180,8 +180,8 @@ without Save.
   current round. What it had said so far stays in the panel, marked **Stopped**, and does not go to a chat app; stopped
   before it said anything, your message carries the mark. Messages and task reports waiting behind it are taken up next,
   so you can send a correction first and then press **Stop**. Tasks it already handed out and background commands it
-  started go on; a task is stopped on its own page. The phone app has the button too (in versions after
-  1.0.3). A card started from the board and stopped before anyone was given the
+  started go on; a task is stopped on its own page. The phone app has the button too (from version
+  1.0.4). A card started from the board and stopped before anyone was given the
   work goes back to **To do**, waits for no other card any more, and starts when you start it.
 - **Send images.** Click the image button, paste a screenshot, or drop images on the box (PNG, JPEG, WebP or GIF, up
   to ten a message; images alone are a message too). The bot sees them, when its model reads images, and the chat

@@ -7,7 +7,7 @@ version is out ([Updates](docs/guide.en.md#updates)).
 
 ## Unreleased
 
-- **The phone app can stop a bot, search the chats and take a key.** While a bot works in a chat or thread, its row has **Stop** at the right, and what was stopped is marked **Stopped**. A search box at the top of **Chat** finds bots and what you and they said; tapping a message opens its chat there, however old it is. A bot that lacks a key shows the same card in the chat and on the task page: fill the key in on the phone, then tap **Tell it to go on**. Stop and search need Bots 0.39.0 or later on the computer. Comes with the next version of the app. See [Bots on your phone](docs/guide.en.md#bots-on-your-phone).
+- **The phone app can stop a bot, search the chats and take a key.** While a bot works in a chat or thread, its row has **Stop** at the right, and what was stopped is marked **Stopped**. A search box at the top of **Chat** finds bots and what you and they said; tapping a message opens its chat there, however old it is. A bot that lacks a key shows the same card in the chat and on the task page: fill the key in on the phone, then tap **Tell it to go on**. Needs version 1.0.4 of the app; stop and search also need Bots 0.39.0 or later on the computer. See [Bots on your phone](docs/guide.en.md#bots-on-your-phone).
 
 ## 0.39.0 — 2026-12-26
 
