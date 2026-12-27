@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../core/chat_logic.dart';
 import '../core/display.dart';
 import '../core/tasks.dart';
 import '../l10n/app_localizations.dart';
@@ -116,7 +117,7 @@ class TaskRowView extends ConsumerWidget {
     final live = s?.taskLive[row.id]?.activity ?? row.activity;
     final requester = row.requesterBot.isEmpty ? (row.via == 'hook' ? l.askedBy(channelName(l, row.via)) : l.askedByYou) : l.askedBy(s?.bot(row.requesterBot)?.displayName ?? row.requesterBot);
     final meta = [bot?.displayName ?? row.botId, requester, fmtAgo(context, row.updatedAt)].where((x) => x.isNotEmpty).join(' · ');
-    final last = live != null ? activityLine(l, live) : row.lastReportPreview;
+    final last = live != null ? activityLine(l, live) : plainPreview(row.lastReportPreview);
     final actions = <(String, String)>[
       if (row.canRetry) ('retry', l.taskRetry),
       if (row.open) ('close', l.taskClose),

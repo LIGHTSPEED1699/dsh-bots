@@ -312,7 +312,7 @@ const TICKETS = [
   ticketRow('tstalled1', 'bot-c', 'stalled', 'Write the launch post', { requester: { kind: 'user' }, via: 'panel', updatedAt: Date.now() - 40 * MIN }),
   ticketRow('tworking1', 'bot-b', 'working', 'Fix the login bug', { via: 'slack', updatedAt: Date.now() - 5 * MIN, lastReport: { status: 'progress', preview: 'Found the cause' } }),
   ticketRow('tqueued01', 'bot-c', 'queued', 'Translate the docs', { updatedAt: Date.now() - 1 * MIN }),
-  ticketRow('tdone0001', 'bot-b', 'done', 'Weekly numbers', { updatedAt: Date.now() - 60 * MIN, lastReport: { status: 'done', preview: 'Revenue up 12%' } }),
+  ticketRow('tdone0001', 'bot-b', 'done', 'Weekly numbers', { updatedAt: Date.now() - 60 * MIN, lastReport: { status: 'done', preview: '**Revenue** up `12%`' } }),
   ticketRow('tstopped1', 'bot-c', 'stopped', 'Old idea', { updatedAt: Date.now() - 300 * MIN }),
 ];
 const TICKET_DETAIL = {
@@ -3930,7 +3930,7 @@ test('board: "Show progress" leaves the line with the latest report out of every
     card('nwork0001', 'working', { ...word('progress', 'Half way'), done: 1, total: 3, failed: 1, stalled: 1 }),
     card('nwait0001', 'waiting', word('question', 'Blue or green?')),
     card('nfail0001', 'failed', word('failed', 'No access to the site')),
-    card('nread0001', 'done', { ...word('done', 'Plugin upgraded'), review: true, completion: 1 }),
+    card('nread0001', 'done', { ...word('done', '**Plugin upgraded**'), review: true, completion: 1 }),
     card('ndone0009', 'done', word('done', 'Report sent')),
     card('nstop0001', 'stopped', word('progress', 'Barely begun')),
   ];

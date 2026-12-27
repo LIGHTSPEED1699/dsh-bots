@@ -45,7 +45,7 @@ Map<String, Object?> sampleNeeds() => {
         card('nwork0001', 'working', title: 'Ship the site', ref: 'OPC-2', projectId: 'pj1', at: t0 + hour, extra: {
           'done': 1,
           'total': 3,
-          'latest': {'status': 'progress', 'at': t0 + hour, 'botId': 'b2', 'ticket': 'tk1', 'preview': 'Deploying now'},
+          'latest': {'status': 'progress', 'at': t0 + hour, 'botId': 'b2', 'ticket': 'tk1', 'preview': '**Deploying** now'},
         }),
         card('nwait0001', 'waiting', title: 'Pick a domain', at: t0 + 2 * hour, extra: {
           'waiting': ['tk2'],
@@ -91,7 +91,7 @@ void main() {
       expect(cols.stopped.map((r) => r.id), ['nstop0001']);
       final todo = page.items.first;
       expect((todo.startable, todo.open, todo.after.single.ref), (true, false, 'OPC-2'));
-      expect(page.items[1].latest?.preview, 'Deploying now');
+      expect(page.items[1].latest?.preview, '**Deploying** now');
       expect(NeedsPage.parse({'oops': 1}), isNull);
     });
 

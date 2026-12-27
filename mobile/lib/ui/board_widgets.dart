@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/board.dart';
+import '../core/chat_logic.dart';
 import '../l10n/app_localizations.dart';
 import '../state/board_state.dart';
 import '../state/providers.dart';
@@ -137,7 +138,7 @@ class BoardCardView extends ConsumerWidget {
                   child: Row(children: [
                     // A delivered card says "done" by its column.
                     if (row.status != 'done') ...[ReportChip(latest.status), const SizedBox(width: 6)],
-                    Expanded(child: Text(latest.preview, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13, color: cs.onSurfaceVariant))),
+                    Expanded(child: Text(plainPreview(latest.preview), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13, color: cs.onSurfaceVariant))),
                   ]),
                 ),
               if (row.failed > 0 && row.status != 'failed')
