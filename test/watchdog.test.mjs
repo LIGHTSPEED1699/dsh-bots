@@ -33,6 +33,10 @@ test('transient errors: the inference engine behind the provider died and is res
     'the engine stopped unexpectedly (exit code 1); the next request restarts it',
     'the engine stopped while this request waited; it was not sent; the next request restarts it',
     'the engine exited (code 1) after it reported: CUDA out of memory',
+    // Killed by a signal: a three-digit exit code is no HTTP status.
+    'the engine stopped unexpectedly (exit code 134)',
+    'the engine exited (code 137)',
+    'the engine stopped unexpectedly (exit code 139); the next request restarts it',
   ];
   for (const message of engineErrors) {
     assert.equal(isTransient({ message, code: 'PI_AI_ERROR' }), true, message);
@@ -81,6 +85,7 @@ test('transient errors: message strings', () => {
     'Rate limit reached for requests',
     'The server is overloaded, please try again',
     'fetch failed',
+    'Premature close',
   ]) assert.equal(isTransient(s), true, s);
   for (const s of [
     '400 Bad Request: invalid timeout parameter',
