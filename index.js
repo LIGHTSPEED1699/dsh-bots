@@ -1687,6 +1687,8 @@ export function apply(ctx, config, deps = {}) {
     await autoTopic(store.get(target.id) ?? target, sender ? 'dm' : 'user');
     const agent = await agentOf(store.get(target.id) ?? target);
     const fromTask = sender ? ticketOf(senderSessionId) : undefined;
+    // Said in a scheduled run (or a task one opened): the chats leave it out.
+    const scheduled = Boolean(sender) && (fromTask ? fromTask.origin?.via === 'schedule' : trigger.get(senderSessionId) === 'schedule');
     await sendTo(agent, {
       content: [
         { type: 'text', text: dmHeader(sender, fromTask) },
@@ -1698,7 +1700,7 @@ export function apply(ctx, config, deps = {}) {
       mode: homeMode(target),
       key: `dm:${randomUUID()}`,
     });
-    store.log({ from: sender ? sender.id : 'user', to: target.id, text: body, kind: 'dm', ...imageIdsOf(refs), ...filesOf(files) });
+    store.log({ from: sender ? sender.id : 'user', to: target.id, text: body, kind: 'dm', ...(scheduled ? { scheduled: true } : {}), ...imageIdsOf(refs), ...filesOf(files) });
     return agent.session.id;
   }
 
@@ -9028,10 +9030,21 @@ export function apply(ctx, config, deps = {}) {
   };
 
   /**
+   * What a scheduled run is made of: its prompt, and what bots say to each other about the work it started. A chat
+   * leaves it out (the Activity page and the task keep it); what a bot tells the person about it is not part of it.
+   */
+  function scheduledTraffic() {
+    const tasks = new Set(tickets.list().filter((t) => t.origin?.via === 'schedule').map((t) => t.id));
+    return (m) =>
+      (m.kind === 'system' && m.from === 'schedule') ||
+      ((m.kind === 'dm' || m.kind === 'report') && m.from !== 'user' && m.to !== 'user' && (m.scheduled === true || tasks.has(m.ticket)));
+  }
+
+  /**
    * GET /messages?bot=&limit=: a bot's chat as it was said, oldest first (Bots 0.10): a reply in a
    * thread is in it too, with the message it quotes (`quote`, like a chat app's quoted reply); and a
    * summary of the thread under each of its messages that has one. With `topic=<rootId>`: that
-   * thread alone, its root first. Without `bot`: everything.
+   * thread alone, its root first. Without `bot`: everything, scheduled runs too (a chat leaves them out).
    */
   function messagesView(url) {
     const bot = url.searchParams.get('bot') ?? '';
@@ -9047,7 +9060,7 @@ export function apply(ctx, config, deps = {}) {
     const unreadIds = new Set(unread);
     const from = bot && url.searchParams.get('includeFrom');
     // `at`: a message the person went to from a search; the chat reaches back to it.
-    const rows = store.messages({ bot, limit, roots: false, includeFrom: [from === 'unread' ? unread[0] : from, bot && url.searchParams.get('at')] });
+    const rows = store.messages({ bot, limit, roots: false, omit: bot ? scheduledTraffic() : null, includeFrom: [from === 'unread' ? unread[0] : from, bot && url.searchParams.get('at')] });
     const byId = new Map(rows.map((m) => [m.id, m]));
     const roots = new Set(rows.map(rootIdOf).filter(Boolean));
     const replies = store.replies(bot, roots);

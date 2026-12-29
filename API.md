@@ -554,11 +554,11 @@ replied message, so it sees that message and what came before, and nothing the m
 | Method | Path | Body / query | Answer |
 |---|---|---|---|
 | POST | `send` | `{ to, text, replyTo?, images?, files? }` | `{ ok, sessionId, message }`: `message` is the logged message (`topic`: the root id when it went into a thread; `pending`); none for `/new` alone. `replyTo`: a main-chat message opens (or joins) its thread; a message in a thread keeps it in that thread, quoted. Refused: `/new` in a thread (`a thread has no new topic: send /new in the main chat`), a message of another bot's chat (`that message is not in this chat`). With `images` or `files` ([File references](#file-references)), `text` may be empty |
-| GET | `messages` | `?bot=<id>&limit=200&includeFrom=unread` | `{ items: Message[], threads: { [rootId]: ThreadSummary }, unread: number, firstUnread?: string }`: the chat as it was said, oldest first (messages whose `chat` is the bot, and those without `chat` from or to it), the messages of threads among the rest with their `quote` (the window as it is: a root older than it is not brought along); `threads` for each item that has a thread |
+| GET | `messages` | `?bot=<id>&limit=200&includeFrom=unread` | `{ items: Message[], threads: { [rootId]: ThreadSummary }, unread: number, firstUnread?: string }`: the chat as it was said, oldest first (messages whose `chat` is the bot, and those without `chat` from or to it), the messages of threads among the rest with their `quote` (the window as it is: a root older than it is not brought along); `threads` for each item that has a thread. A scheduled run's prompt and what bots say to each other about its work are left out |
 | GET | `messages` | `?bot=<id>&at=<messageId>` | the same, reaching back to that message when it is older than the window (what a search went to); an id that is not in the chat changes nothing |
 | GET | `messages/search` | `?q=<words>&bot=<id>&limit=30` | `{ ok, total: number, items: { id, bot, from, at, text, via?, who? }[] }`: messages between the person and the bots (`user`, `reply`, `dm`, `report`; not bot to bot, not `hidden`) whose text or file names hold every word of `q`, in any case, newest first. `bot`: the chat it is in; `text`: one line of at most 120 characters around the first word. `limit` at most 100; an empty `q` finds nothing |
 | GET | `messages` | `?bot=<id>&topic=<rootId>&limit=500` | `{ items: [root, ...replies], threads }` for one thread |
-| GET | `messages` | `?limit=200` | every message, oldest first |
+| GET | `messages` | `?limit=200` | every message, oldest first, scheduled runs too |
 | POST | `messages/seen` | `{ bot, id }` | `{ ok, unread }` after reading through this main-chat reply in log order. An earlier receipt has no effect. An unknown reply or one from another chat returns `{ ok: false, reason }` |
 | POST | `threads/seen` | `{ bot, root }` | `{ ok, unread: 0 }`: the thread's replies up to now count as read (kept in `discussions.json`, so the same on every device) |
 
@@ -659,6 +659,7 @@ Message = {
   ticket?: string,                  // a task's report, or a message that went to that task
   status?: 'done' | 'blocked' | 'question' | 'stalled' | 'failed',
   added?: true,                     // a message added to a task opened earlier
+  scheduled?: true,                 // a `dm` between bots outside a task, sent in a scheduled run (or a task one opened)
   notSent?: true, choices?: string[],   // plain text of a turn with several places, sent to none of them
   stopped?: true,                   // the person stopped the bot here: on what it had said so far, else on their last message of the turn
   error?: string,                   // a failed turn's notice

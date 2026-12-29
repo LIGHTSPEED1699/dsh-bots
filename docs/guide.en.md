@@ -482,7 +482,8 @@ for you. You don't open tasks yourself: you ask the dispatcher (or any bot), and
   **Tasks** tab lists what it is working on.
 - **What bots say to each other stays out of your way**: in a bot's chat, hand-offs, reports and messages between
   bots run together as one quiet group under your conversation with it; those about a task that came from a thread
-  show in that thread. **Settings → General → Messages between bots**
+  show in that thread. A scheduled run's prompt, and the messages about the tasks it opens, stay out of the chat and
+  are on the **Activity** page; what the bot tells you about it still shows in the chat. **Settings → General → Messages between bots**
   sets how much of them shows, the same on every device: **One line** (the default: who hands what to whom, its
   stage and time; a click opens the task, the icon at the right its request), **Short** (and the first two lines of the message) or **Full** (the whole
   message, with the task's card). The bot's replies to you read like the main conversation, without a box.

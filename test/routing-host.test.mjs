@@ -406,6 +406,42 @@ test('a task failing in one chat wakes the Router with that chat named, and the 
   s.dispose();
 });
 
+test('a scheduled run stays out of the chats: its prompt and what bots say about its work are only in the full timeline', async () => {
+  const env = boot();
+  const { h, api, call } = env;
+  const forge = api.store.save({ name: 'Forge' });
+  const atlas = api.store.find('atlas');
+  const sid = await api.userSend(atlas, 'Good morning');
+  await h.step(sid, { answer: 'Morning!' });
+  const [asked] = await h.step(sid, {
+    claim: [{ id: 'u-1', content: [{ type: 'text', text: 'Check the login page.' }], source: { kind: 'user' } }],
+    calls: [{ name: 'bot_send_message', args: { to: '@forge', text: 'Check the login page.' } }],
+  });
+  const [run] = await h.step(sid, {
+    claim: [{ id: 'sched-1', content: [{ type: 'text', text: '[SCHEDULE REMINDER BATCH] Check the queue.' }], source: { kind: 'schedule' } }],
+    calls: [{ name: 'bot_send_message', args: { to: '@forge', text: 'Look at the queue.' } }],
+  });
+  await settle();
+  const task = api.tickets.get(run.ticket.id);
+  assert.equal(task.origin.via, 'schedule');
+  await call('bot_send_message', { status: 'done', text: 'The queue is empty.' }, task.sessionId);
+  await settle();
+  await h.step(sid, { answer: 'Nothing waits in the queue.' });
+  await settle();
+  const get = (q) => api.routes.messages.get(new URL(`http://x/?${q}`)).items;
+  const chat = get(`bot=${atlas.id}`);
+  assert.ok(!chat.some((m) => m.kind === 'system' || m.ticket === task.id));
+  assert.ok(chat.some((m) => m.ticket === asked.ticket.id), 'work the person asked for still shows');
+  assert.ok(chat.some((m) => m.kind === 'reply' && m.text === 'Nothing waits in the queue.'), 'what the bot tells the person still shows');
+  assert.ok(!get(`bot=${forge.id}`).some((m) => m.ticket === task.id));
+  // They take no room in the window either.
+  assert.equal(get(`bot=${atlas.id}&limit=${chat.length}`).length, chat.length);
+  const all = get('limit=200');
+  assert.ok(all.some((m) => m.kind === 'system' && m.from === 'schedule'));
+  assert.equal(all.filter((m) => m.ticket === task.id && m.kind === 'dm').length, 2);
+  env.dispose();
+});
+
 test('a report on a task from no chat, in a turn with a chat message, stays in the panel: the chat gets only its bot_reply, and a new task names its place', async () => {
   const env = boot();
   const { h, api, call } = env;
