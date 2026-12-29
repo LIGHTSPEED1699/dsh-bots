@@ -5,6 +5,11 @@
 What changed in each version of Bots, newest first, and what to do after upgrading. Bots tells you when a new
 version is out ([Updates](docs/guide.en.md#updates)).
 
+## Unreleased
+
+- **The tasks on a card's page can be sorted and resized, and the tree opens their conversations too.** Tasks come **Active first**: what waits for you, then what is in progress, then what is over. Choose **Newest first** or **Oldest first** to go by when they started instead. It works in the list and in the tree, and is remembered. The tree is ordered level by level: a sub-task stays under the task that handed it on, and a branch with an active sub-task comes up too. While the list stands beside the page, drag its left edge to resize it; a task's list of sub-tasks does the same. Each task in the tree now has a button beside it that opens its conversation. See [The board](docs/guide.en.md#the-board-every-request-as-a-card-filed-under-projects).
+- **Starts after no longer offers finished cards.** On the page of a card in To do it listed cards already done, and choosing one started the card at once. It now offers only cards still to be finished, as **New card** does. What you set before stays. The phone app follows in its next version. See [The board](docs/guide.en.md#the-board-every-request-as-a-card-filed-under-projects).
+
 ## 0.43.0 — 2026-12-29
 
 - **A bot's live status says what it is doing.** It used to read either "Thinking" or "Using run_code". What a bot says as it goes now shows, such as "The fields match, now the tests"; and when it calls its tools through `run_code`, you see the call that runs now ("Running npm test", "Reading app.ts") or the program's description. It is the same in chats, threads, tasks, the list of bots and the office. Click the status row, and what the bot said heads what it did next, a program's calls stand indented under it, and a second or two of thinking no longer takes a row. Keys and tokens are still taken out, and a program's code, tool results and the model's internal reasoning still never show. The mobile app shows the call that runs inside `run_code`, but not yet what the bot says. See [Tasks](docs/guide.en.md#tasks-delegated-work-in-conversations-of-their-own).
