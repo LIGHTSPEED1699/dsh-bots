@@ -5,6 +5,11 @@
 What changed in each version of Bots, newest first, and what to do after upgrading. Bots tells you when a new
 version is out ([Updates](docs/guide.en.md#updates)).
 
+## Unreleased
+
+- **A new project gets its folder by itself.** You had to make the folder first, then come back and choose it. Now the folder is filled in from the name and made when you save: next to the project you made last, or in `projects/` of the Bots workspace while no project has a folder. A folder of that name already there is used as it is. You can still choose or type another; the last part of a typed path is made when it is not there yet. Projects you have are unchanged. See [The board](docs/guide.en.md#the-board-every-request-as-a-card-filed-under-projects).
+- **Filing a card takes less.** Title, description, images and files are one box: the first line is the title, and ⌘ or Ctrl + Enter starts the card (Enter in the title used to start it; it is a new line now). A project that is not there yet no longer sends you away: choose **+ New project…**, name it, and the project, its folder and the card are made together. The phone app's form is unchanged. See [The board](docs/guide.en.md#the-board-every-request-as-a-card-filed-under-projects).
+
 ## 0.41.0 — 2026-12-29
 
 - **Archive a finished card right on the board.** You had to open the card first. A card under **Done** now has **Archive** at its bottom right, which puts it under **Archived** without opening it; dropped cards have it too once unfolded. A card under **To review** still has **Mark read**, and can be archived from the board once it is read. An archived card can be restored at any time. See [The board](docs/guide.en.md#the-board-every-request-as-a-card-filed-under-projects).

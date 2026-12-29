@@ -338,7 +338,9 @@ up), and several messages (you ask, then add "include the UK in the Europe one",
   **Archived** show the last to finish first. Viewing a result, archiving a task or renaming a card keeps its finish time.
   Drag a card from **To do** to **In progress** to start it, or onto **Done** to mark it done (its tasks still under way
   are closed after you confirm).
-- **File a card yourself**: **New card** takes a title, a description, a project and who takes it. Given to the
+- **File a card yourself**: in **New card**, write what you want in the box (the first line is the title, the rest the
+  description), choose a project and who takes it, and press ⌘ or Ctrl + Enter to start it. For a project that is not
+  there yet, choose **+ New project…** and name it: it is made along with the card, folder and all. Given to the
   dispatcher (the default), the card arrives in its chat as your message, marked as the card, and the tasks it opens
   for it count toward the card. Given to one teammate, it goes straight to that bot as a task, opened on the
   dispatcher's behalf: the card shows in the dispatcher's chat with the bot's answers under it, a reply to it goes to
@@ -350,8 +352,12 @@ up), and several messages (you ask, then add "include the UK in the Europe one",
 - **Projects** group cards and number them: a card filed under project `OPC` is `OPC-1`, `OPC-2`… (numbers are not
   reused). A project has a **folder** and a **brief**. Its tasks work in the folder, which Harness adds as a workspace
   (the same one when the folder is a workspace already); every task of the project reads the brief, and the project's
-  own memory ([Memory](#memory)). Without a folder its tasks work in the Bots workspace. **Choose folder…** opens the
-  folder dialog of Harness (the desktop app's); you can also type the path. A project's **GitHub repository** is
+  own memory ([Memory](#memory)).
+  A new project's folder is filled in from its name and made when you save: next to the folder of the project you made
+  last, or in `projects/` of the Bots workspace while no project has a folder. A folder of that name already there, and
+  used by no other project, is taken as it is; the form says so. To put it elsewhere, **Choose folder…** opens the
+  folder dialog of Harness (the desktop app's), or type the path; its last part is made when it is not there yet. Emptied,
+  the project has no folder, and its tasks work in the Bots workspace. Removing a project leaves its folder alone. A project's **GitHub repository** is
   `owner/repo`, or the repository's address, on github.com or a GitHub Enterprise server. The dispatcher reads the list of projects and files a new request under one
   when it clearly fits (`project` on `bot_send_message`); a sub-task works on its parent's project. Manage projects
   with **Projects** on the board; filter the board by project with the chips on top. Removing a project keeps its

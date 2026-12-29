@@ -1239,13 +1239,18 @@ initials of a Chinese name (`内容工作室` → `NRGZS`), the first three lett
 | Method | Path | Body | Answer |
 |---|---|---|---|
 | GET | `projects` | – | `{ items: ProjectView[] }`, by key |
-| POST | `projects/save` | `{ project: { id?, name, key?, brief?, dir?, repo? } }` (no id = create; only the fields given change) | `{ ok, project: ProjectView }`; errors: `a project needs a name`, `the key OPC is taken by another project`, `a project key is 2–6 capital letters…`, `there is no folder …`, `… is a file, not a folder`, `the folder must be a full path …`, `acme/site belongs to project WEB already` |
+| GET | `projects/folder?name=` | – | `{ ok, dir, exists }`: the folder a new project of this name gets with `autoDir` (`~/…` under the home folder), and whether it is there already; nothing is made |
+| POST | `projects/save` | `{ project: { id?, name, key?, brief?, dir?, autoDir?, repo? } }` (no id = create; only the fields given change; a `dir` whose last part is not there yet is made; `autoDir: true` on a new project without `dir` makes, or takes, the folder `projects/folder` names) | `{ ok, project: ProjectView }`; errors: `a project needs a name`, `the key OPC is taken by another project`, `a project key is 2–6 capital letters…`, `there is no folder …`, `cannot make the folder …`, `… is a file, not a folder`, `the folder must be a full path …`, `acme/site belongs to project WEB already` |
 | POST | `projects/delete` | `{ id }` | `{ ok, cards }`: its cards are filed under none (number dropped); its memory is dropped; tasks with a Session keep it, tasks not started yet lose `projectId` |
 
 A ticket the router opens is counted toward its need before it starts, so it gets the need's project then; a sub-task
 takes its parent's. The assignment adds `It is for card OPC-12 ("…") of project OPC (…).` after its origin line. A
 router dispatcher's persona adds `## Projects` (each `- KEY — name: the brief's first line`, and when to pass
-`project`); prompts read the projects as they are assembled, so a change applies at the next step. The project dialog
+`project`); prompts read the projects as they are assembled, so a change applies at the next step. A new project's folder
+goes next to that of the newest project that has one (while the folder it is in is there), else in `<workdir>/projects`; it
+is named after the project (letters, digits, `.`, `_`, `-`), numbered when another project works in it. Folders are made
+only after every other field passed, and saving a project whose own folder is gone is refused, not answered with an empty
+one. A new card makes its project first (`projects/save` with `autoDir`), then itself (`needs/create`). The project dialog
 has **Choose folder…** (`data-dsh-bots-project-pick`) when the Host offers a folder dialog (`__DSH_DIRECTORY_PICKER__`, else
 `uiWorkspace.pickDirectory`).
 

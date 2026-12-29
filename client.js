@@ -5780,40 +5780,91 @@ ${['dshb-found', 'dshb-found-again'].map((k) => `@keyframes ${k}{0%,45%{backgrou
         children ?? null,
       );
     }
+    /** Longest title of a card, as the Host keeps it (`MAX_NEED_TITLE`). */
+    const CARD_TITLE_MAX = 80;
     /**
-     * The person files a card (Bots 0.12): a title, what it is about, its project, and who takes it, now or later.
+     * What the person wrote for a new card, as its title (the first line) and description (the rest). A first line
+     * too long for a title, which the Host cuts short, is kept whole in the description.
+     */
+    const cardParts = (text) => {
+      const [first, ...rest] = str(text).trim().split('\n');
+      const title = first.trim();
+      return { title, description: ([...title].length > CARD_TITLE_MAX ? str(text) : rest.join('\n')).trim() };
+    };
+    /**
+     * The folder the Host makes (or takes, when it `exists`) for a new project named `name`, to show before it is
+     * made: `{dir, exists}`, or null without a name and until the Host says.
+     */
+    function useNewFolder(name) {
+      const asked = useDebounced(name.trim(), 200);
+      const [found, setFound] = useState(null);
+      useEffect(() => {
+        if (!asked) return undefined;
+        let live = true;
+        const settle = (r) => {
+          if (live) setFound(r && r.ok && str(r.dir) ? { dir: str(r.dir), exists: r.exists === true } : null);
+        };
+        Promise.resolve(getJson(`projects/folder?name=${encodeURIComponent(asked)}`)).then(settle, () => settle(null));
+        return () => {
+          live = false;
+        };
+      }, [asked]);
+      return name.trim() ? found : null;
+    }
+    /** The choice in a new card's project list that makes one along with the card. */
+    const NEW_PROJECT = '+';
+    /**
+     * The person files a card (Bots 0.12): what they want in one box (its first line is the title), its project (one
+     * there is, or a new one made with the card, folder and all), and who takes it, now or later.
      * Images and files go with it as with a message: pasted, dropped or picked, and files of the project's folder
      * (the dispatcher's without one) or anywhere by full path.
      */
-    function CardForm({ t, bots, primaryId, projects, project, cards = [], env = null, toast, onClose, onCreated }) {
-      const [title, setTitle] = useState('');
-      const [description, setDescription] = useState('');
+    function CardForm({ t, bots, primaryId, projects, project, cards = [], env = null, toast, onClose, onCreated, onProject }) {
+      const [text, setText] = useState('');
       const [pid, setPid] = useState(project && project !== 'none' ? project : '');
+      const [newName, setNewName] = useState('');
       const [who, setWho] = useState('');
       const [busy, setBusy] = useState(false);
       // A card that starts once another is done (Bots 0.13).
       const [after, setAfter] = useState('');
       const att = useAttachments(t, toast);
       const dropper = useImageDrop(att);
+      const making = pid === NEW_PROJECT;
+      const folder = useNewFolder(making ? newName : '');
       const afterCard = cards.find((r) => r.id === after) ?? null;
       const front = bots.find((b) => b.id === primaryId) ?? null;
       const mates = bots.filter((b) => b.id !== primaryId);
-      const blocked = busy || att.busy || !title.trim();
-      const submit = (start) => {
-        if (blocked) return;
+      const { title, description } = cardParts(text);
+      const blocked = busy || att.busy || !title || (making && !newName.trim());
+      const submit = async (start) => {
+        if (blocked || (start && !front)) return;
         setBusy(true);
-        const attached = { ...(att.images.length ? { images: att.images.map((i) => i.id) } : {}), ...(att.files.length ? { files: att.files } : {}) };
-        void postJson('needs/create', { title: title.trim(), description, projectId: pid, assignee: who, start, ...(after && start ? { after: [after] } : {}), ...attached })
-          .then((r) => {
-            if (r && r.ok !== false) {
-              if (r.startError) toast(t('cardNotStarted', { reason: r.startError }), 'error');
-              else toast(start ? (after ? t('cardQueued', { ref: afterCard ? afterCard.ref || str(afterCard.title) : '' }) : t('cardStarted')) : t('cardFiled'));
-              att.clear();
-              onCreated?.(r);
-              onClose();
-            } else toast(r?.reason || t('actionFailed'), 'error');
-          })
-          .finally(() => setBusy(false));
+        try {
+          let projectId = pid;
+          if (making) {
+            const made = await postJson('projects/save', { project: { name: newName.trim(), autoDir: true } });
+            if (!made || made.ok === false || !made.project?.id) return toast(made?.reason || t('actionFailed'), 'error');
+            projectId = made.project.id;
+            // It is there now: a card refused below is tried again under it, not under another new one.
+            setPid(projectId);
+            onProject?.();
+          }
+          const attached = { ...(att.images.length ? { images: att.images.map((i) => i.id) } : {}), ...(att.files.length ? { files: att.files } : {}) };
+          const r = await postJson('needs/create', { title, description, projectId, assignee: who, start, ...(after && start ? { after: [after] } : {}), ...attached });
+          if (!r || r.ok === false) return toast(r?.reason || t('actionFailed'), 'error');
+          if (r.startError) toast(t('cardNotStarted', { reason: r.startError }), 'error');
+          else toast(start ? (after ? t('cardQueued', { ref: afterCard ? afterCard.ref || str(afterCard.title) : '' }) : t('cardStarted')) : t('cardFiled'));
+          att.clear();
+          onCreated?.(r);
+          onClose();
+        } finally {
+          setBusy(false);
+        }
+      };
+      const startKey = (e) => {
+        if (e.key !== 'Enter' || !(e.metaKey || e.ctrlKey) || e.isComposing || e.nativeEvent?.isComposing) return;
+        e.preventDefault?.();
+        void submit(true);
       };
       return h(
         Modal,
@@ -5825,36 +5876,34 @@ ${['dshb-found', 'dshb-found-again'].map((k) => `@keyframes ${k}{0%,45%{backgrou
           footer: [
             h(Btn, { key: 'c', onClick: onClose }, t('cancel')),
             // Waiting for another card is To do already: one button, which says when it starts.
-            after ? null : h(Btn, { key: 'l', disabled: blocked, onClick: () => submit(false), 'data-dsh-bots-card-later': true }, t('cardLater')),
-            h(Btn, { key: 's', kind: 'primary', disabled: blocked || !front, onClick: () => submit(true), 'data-dsh-bots-card-start': true }, afterCard ? t('cardStartAfter', { ref: afterCard.ref || str(afterCard.title) }) : t('cardStart')),
+            after ? null : h(Btn, { key: 'l', disabled: blocked, onClick: () => void submit(false), 'data-dsh-bots-card-later': true }, t('cardLater')),
+            h(Btn, { key: 's', kind: 'primary', disabled: blocked || !front, onClick: () => void submit(true), 'data-dsh-bots-card-start': true }, afterCard ? t('cardStartAfter', { ref: afterCard.ref || str(afterCard.title) }) : t('cardStart')),
           ],
         },
         h(
-          Field,
-          { label: t('cardTitle') },
-          h(Input, {
-            value: title,
-            maxLength: 80,
-            autoFocus: true,
-            placeholder: t('cardTitlePlaceholder'),
-            'data-dsh-bots-card-title': true,
-            onChange: (e) => setTitle(e.target.value),
-            onKeyDown: (e) => {
-              if (e.key === 'Enter' && !e.isComposing && !e.nativeEvent?.isComposing) submit(true);
-            },
-          }),
-        ),
-        h(Field, { label: t('cardDescription'), hint: t('cardDescriptionHint') }, h(TextArea, { value: description, rows: 6, maxLength: 20000, placeholder: t('cardDescriptionPlaceholder'), 'data-dsh-bots-card-description': true, onChange: (e) => setDescription(e.target.value), onPaste: dropper.onPaste })),
-        h(
-          Field,
-          { label: t('cardAttachments'), hint: t('cardAttachmentsHint') },
+          'div',
+          { style: { display: 'flex', flexDirection: 'column', gap: 6 } },
           h(
             'div',
             { className: 'dshb-composer', 'data-dsh-bots-card-attachments': true, ...dropper.box },
             h(AttachStrip, { t, att }),
-            h(FilePicker, { t, att, env, scope: `card=1${pid ? `&project=${encodeURIComponent(pid)}` : ''}`, attr: 'card', full: true }),
+            h('textarea', {
+              value: text,
+              rows: 7,
+              maxLength: 20000,
+              autoFocus: true,
+              'aria-label': t('cardText'),
+              placeholder: t('cardTextPlaceholder'),
+              'data-dsh-bots-card-text': true,
+              onChange: (e) => setText(e.target.value),
+              onPaste: dropper.onPaste,
+              onKeyDown: startKey,
+              style: { minHeight: 120, resize: 'vertical', border: 'none', outline: 'none', background: 'transparent', color: C.primary, font: 'inherit', fontSize: FONT, lineHeight: 1.5, padding: '6px 8px' },
+            }),
+            h(FilePicker, { t, att, env, scope: `card=1${pid && !making ? `&project=${encodeURIComponent(pid)}` : ''}`, attr: 'card', full: true }),
             h('div', { style: { display: 'flex', alignItems: 'center', gap: 4 } }, h(AttachButton, { t, att, attr: 'card', size: 30 }), h(FileButton, { t, att, attr: 'card', size: 30 })),
           ),
+          h('div', { style: { fontSize: TINY, color: C.faint, lineHeight: 1.5 } }, t('cardTextHint')),
         ),
         h(
           'div',
@@ -5867,6 +5916,7 @@ ${['dshb-found', 'dshb-found-again'].map((k) => `@keyframes ${k}{0%,45%{backgrou
               { className: 'dshb-input', value: pid, onChange: (e) => setPid(e.target.value), 'data-dsh-bots-card-project': true },
               h('option', { value: '' }, t('noProject')),
               projects.map((p) => h('option', { key: p.id, value: p.id }, `${p.key} · ${p.name}`)),
+              h('option', { value: NEW_PROJECT }, t('cardProjectNew')),
             ),
           ),
           mates.length
@@ -5882,6 +5932,13 @@ ${['dshb-found', 'dshb-found-again'].map((k) => `@keyframes ${k}{0%,45%{backgrou
               )
             : null,
         ),
+        making
+          ? h(
+              Field,
+              { label: t('cardProjectName'), hint: h('span', { 'data-dsh-bots-card-project-folder': folder?.dir ?? '', style: { wordBreak: 'break-all' } }, folder ? t(folder.exists ? 'cardProjectDirTaken' : 'cardProjectDirNew', { dir: folder.dir }) : t('cardProjectDirAuto')) },
+              h(Input, { value: newName, maxLength: 60, autoFocus: true, 'data-dsh-bots-card-project-name': true, onChange: (e) => setNewName(e.target.value), onKeyDown: startKey }),
+            )
+          : null,
         waitable(cards, '').length
           ? h(
               Field,
@@ -5904,9 +5961,11 @@ ${['dshb-found', 'dshb-found-again'].map((k) => `@keyframes ${k}{0%,45%{backgrou
       const [error, setError] = useState('');
       const [busy, setBusy] = useState(false);
       const [removing, setRemoving] = useState(null);
+      // A new project's folder follows its name (`dir` null) until the person picks or types another.
+      const folder = useNewFolder(editing && form.dir === null ? form.name : '');
       const edit = (p) => {
         setEditing(p ?? {});
-        setForm({ name: p?.name ?? '', key: p?.key ?? '', dir: p?.dir ?? '', repo: p?.repo ?? '', brief: p?.brief ?? '' });
+        setForm({ name: p?.name ?? '', key: p?.key ?? '', dir: p ? p.dir ?? '' : null, repo: p?.repo ?? '', brief: p?.brief ?? '' });
         setError('');
       };
       const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
@@ -5926,7 +5985,8 @@ ${['dshb-found', 'dshb-found-again'].map((k) => `@keyframes ${k}{0%,45%{backgrou
       const save = () => {
         if (busy || !form.name.trim()) return;
         setBusy(true);
-        void postJson('projects/save', { project: { ...(editing?.id ? { id: editing.id } : {}), ...form } })
+        const { dir, ...rest } = form;
+        void postJson('projects/save', { project: { ...(editing?.id ? { id: editing.id } : {}), ...rest, ...(dir === null ? { autoDir: true } : { dir }) } })
           .then((r) => {
             if (r && r.ok !== false) {
               toast(t('projectSaved'));
@@ -5950,17 +6010,17 @@ ${['dshb-found', 'dshb-found-again'].map((k) => `@keyframes ${k}{0%,45%{backgrou
             h(
               'div',
               { style: { display: 'flex', gap: 12, flexWrap: 'wrap' } },
-              h(Field, { label: t('projectName'), style: { flex: '2 1 220px' } }, h(Input, { value: form.name, maxLength: 60, autoFocus: true, 'data-dsh-bots-project-name': true, onChange: set('name') })),
+              h(Field, { label: t('projectName'), style: { flex: '2 1 220px' } }, h(Input, { value: form.name, maxLength: 60, autoFocus: true, 'data-dsh-bots-project-name': true, onChange: set('name'), onKeyDown: (e) => { if (e.key === 'Enter' && !e.isComposing && !e.nativeEvent?.isComposing) save(); } })),
               h(Field, { label: t('projectKey'), style: { flex: '1 1 120px' } }, h(Input, { value: form.key, maxLength: 6, mono: true, placeholder: t('projectKeyAuto'), 'data-dsh-bots-project-key': true, onChange: set('key') })),
             ),
             h('div', { style: { fontSize: TINY, color: C.faint, marginTop: -8 } }, t('projectKeyHint')),
             h(
               Field,
-              { label: t('projectDir'), hint: t('projectDirHint') },
+              { label: t('projectDir'), hint: t(form.dir !== null ? 'projectDirHint' : !folder ? 'projectDirAuto' : folder.exists ? 'projectDirTaken' : 'projectDirNew') },
               h(
                 'div',
                 { style: { display: 'flex', gap: 8 } },
-                h(Input, { value: form.dir, mono: true, placeholder: '~/code/app', 'data-dsh-bots-project-dir': true, onChange: set('dir') }),
+                h(Input, { value: form.dir ?? folder?.dir ?? '', mono: true, placeholder: '~/code/app', 'data-dsh-bots-project-dir': true, onChange: set('dir') }),
                 canPick ? h(Btn, { icon: Icon.folder(13), onClick: pickDir, 'data-dsh-bots-project-pick': true }, t('chooseFolder')) : null,
               ),
             ),
@@ -6240,7 +6300,7 @@ ${['dshb-found', 'dshb-found-again'].map((k) => `@keyframes ${k}{0%,45%{backgrou
           ),
         ),
         h('div', { className: 'dshb-scroll', style: { flex: 1, padding: '16px 24px 28px' } }, body),
-        creating ? h(CardForm, { t, bots, primaryId, projects, project: filter, env, cards: all.filter((r) => r.status !== 'done'), toast, onClose: () => setCreating(false), onCreated: () => (void reload(), void refreshState()) }) : null,
+        creating ? h(CardForm, { t, bots, primaryId, projects, project: filter, env, cards: all.filter((r) => r.status !== 'done'), toast, onClose: () => setCreating(false), onCreated: () => (void reload(), void refreshState()), onProject: () => void reloadProjects() }) : null,
         managing ? h(ProjectsModal, { t, projects, env, toast, onClose: () => setManaging(false), onChanged: () => (void reloadProjects(), void reload()) }) : null,
         confirm
           ? h(Confirm, {
@@ -15834,15 +15894,18 @@ ${['dshb-found', 'dshb-found-again'].map((k) => `@keyframes ${k}{0%,45%{backgrou
         noProject: 'No project',
         viaBoard: 'Board',
         newCard: 'New card',
-        cardTitle: 'Title',
-        cardTitlePlaceholder: 'What you want, in a line',
+        cardText: 'What you want',
+        cardTextPlaceholder: 'What do you want?\nThe first line is the title. Below it: details, links, what done looks like.',
+        cardTextHint: 'Paste or drop screenshots, or pick files on this computer (by path, not copied). ⌘ or Ctrl + Enter starts it.',
         cardDescription: 'Description',
-        cardDescriptionHint: 'Details, links, what done looks like. The bot that takes it reads all of it.',
         cardAttachments: 'Images and files',
-        cardAttachmentsHint: 'Paste or drop screenshots, or pick files on this computer (from the project’s folder, or the dispatcher’s without one). They go with the card when it starts; files are referenced by path, not copied.',
-        cardDescriptionPlaceholder: 'Optional',
         cardNoDescription: 'No description.',
         cardProject: 'Project',
+        cardProjectNew: '+ New project…',
+        cardProjectName: 'Name of the new project',
+        cardProjectDirAuto: 'It gets a folder of its own, named after it.',
+        cardProjectDirNew: 'Makes the folder {dir}, where its tasks work.',
+        cardProjectDirTaken: 'The folder {dir} is there already; its tasks work in it.',
         cardAssignee: 'Who takes it',
         cardToDispatcher: '{name} (the dispatcher decides)',
         cardDispatcherHint: 'The dispatcher reads the card in its chat and hands it to the teammates who fit; their answers show there and on the card.',
@@ -15926,7 +15989,10 @@ ${['dshb-found', 'dshb-found-again'].map((k) => `@keyframes ${k}{0%,45%{backgrou
         projectKeyAuto: 'From the name',
         projectKeyHint: 'Cards are numbered with it: OPC-1, OPC-2… 2–6 capital letters or digits.',
         projectDir: 'Folder',
-        projectDirHint: 'Its tasks work in this folder (Harness adds it as a workspace). Leave it empty for the Bots workspace.',
+        projectDirHint: 'Its tasks work in this folder (Harness adds it as a workspace); one that is not there yet is made. Leave it empty for the Bots workspace.',
+        projectDirAuto: 'A folder named after the project is made by itself. You can pick or type another.',
+        projectDirNew: 'This folder is made when you save, and its tasks work there. You can pick or type another.',
+        projectDirTaken: 'This folder is there already; its tasks work in it. You can pick or type another.',
         projectNoDir: 'No folder: its tasks work in the Bots workspace',
         projectBrief: 'Brief',
         projectBriefHint: 'Every task of the project reads it: goals, conventions, links.',
@@ -17415,15 +17481,18 @@ ${['dshb-found', 'dshb-found-again'].map((k) => `@keyframes ${k}{0%,45%{backgrou
         noProject: '不归属项目',
         viaBoard: '看板',
         newCard: '新建卡片',
-        cardTitle: '标题',
-        cardTitlePlaceholder: '一句话说清楚要什么',
+        cardText: '要做什么',
+        cardTextPlaceholder: '要做什么？\n第一行是标题，下面可以接着写细节、链接、做到什么程度算完成。',
+        cardTextHint: '可以粘贴或拖入截图，也可以选这台电脑上的文件（只给路径，不复制）。按 ⌘ 或 Ctrl + 回车直接开始。',
         cardDescription: '描述',
-        cardDescriptionHint: '细节、链接、做到什么程度算完成。接手的 bot 会全部读到。',
         cardAttachments: '图片和文件',
-        cardAttachmentsHint: '可以粘贴或拖入截图，也可以选这台电脑上的文件（默认在项目的文件夹里找，没有项目时在调度员的文件夹里找）。卡片开始时一起交出去；文件只给路径，不复制。',
-        cardDescriptionPlaceholder: '可选',
         cardNoDescription: '没有描述。',
         cardProject: '项目',
+        cardProjectNew: '＋ 新建项目…',
+        cardProjectName: '新项目的名称',
+        cardProjectDirAuto: '会按名称自动新建一个文件夹。',
+        cardProjectDirNew: '会新建文件夹 {dir}，项目的任务在里面工作。',
+        cardProjectDirTaken: '已经有文件夹 {dir}，项目的任务直接在里面工作。',
         cardAssignee: '交给谁',
         cardToDispatcher: '{name}（由调度员分派）',
         cardDispatcherHint: '调度员会在它的聊天里收到这张卡，再分派给合适的同事；回复显示在聊天里，也显示在卡片上。',
@@ -17507,7 +17576,10 @@ ${['dshb-found', 'dshb-found-again'].map((k) => `@keyframes ${k}{0%,45%{backgrou
         projectKeyAuto: '按名称生成',
         projectKeyHint: '卡片用它编号：OPC-1、OPC-2……2 到 6 位大写字母或数字。',
         projectDir: '目录',
-        projectDirHint: '项目的任务在这个目录里工作（Harness 会把它加为工作区）。留空则用 Bots 工作区。',
+        projectDirHint: '项目的任务在这个目录里工作（Harness 会把它加为工作区），还没有这个文件夹时会新建。留空则用 Bots 工作区。',
+        projectDirAuto: '会按项目名称自动新建一个文件夹，也可以自己选或输入别的。',
+        projectDirNew: '保存时会新建这个文件夹，项目的任务在里面工作。也可以自己选或输入别的。',
+        projectDirTaken: '已经有这个文件夹，项目的任务直接在里面工作。也可以自己选或输入别的。',
         projectNoDir: '没有目录：任务在 Bots 工作区里工作',
         projectBrief: '简介',
         projectBriefHint: '项目的每个任务都会读到：目标、约定、链接。',

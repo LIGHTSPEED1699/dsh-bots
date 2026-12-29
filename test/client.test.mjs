@@ -430,6 +430,10 @@ function mockFetch(posts = []) {
       return view ? { ok: true, json: async () => view } : { ok: false, status: 404, json: async () => null };
     }
     if (path.startsWith('/__dsh_bots/needs')) return { ok: true, json: async () => ({ items: NEEDS, next_offset: null }) };
+    if (path.startsWith('/__dsh_bots/projects/folder?')) {
+      const name = new URL(path, 'http://x').searchParams.get('name');
+      return { ok: true, json: async () => ({ ok: true, dir: `~/code/${name}`, exists: name === 'Docs' }) };
+    }
     if (path.startsWith('/__dsh_bots/projects')) return { ok: true, json: async () => ({ items: PROJECTS }) };
     if (path.startsWith('/__dsh_bots/tickets/')) {
       const view = ticketView(decodeURIComponent(path.slice('/__dsh_bots/tickets/'.length).split('?')[0]));
@@ -6060,12 +6064,12 @@ test('board: a new card takes pasted images and files picked in its project\'s f
   try {
     click(v.tree, 'data-dsh-bots-board-new');
     await v.rerender(1);
-    findAll(v.tree, (n) => n.props['data-dsh-bots-card-title'])[0].props.onChange({ target: { value: 'Fix the login page' } });
+    findAll(v.tree, (n) => n.props['data-dsh-bots-card-text'])[0].props.onChange({ target: { value: 'Fix the login page' } });
     findAll(v.tree, (n) => n.props['data-dsh-bots-card-project'])[0].props.onChange({ target: { value: 'pjopc00001' } });
     await v.rerender(1);
-    // A screenshot pasted into the description is stored at once.
+    // A screenshot pasted into the box is stored at once.
     let prevented = false;
-    findAll(v.tree, (n) => n.props['data-dsh-bots-card-description'])[0].props.onPaste({ clipboardData: { files: [{ name: 'login.png', type: 'image/png' }] }, preventDefault: () => (prevented = true) });
+    findAll(v.tree, (n) => n.props['data-dsh-bots-card-text'])[0].props.onPaste({ clipboardData: { files: [{ name: 'login.png', type: 'image/png' }] }, preventDefault: () => (prevented = true) });
     assert.equal(prevented, true);
     await new Promise((r) => setTimeout(r, 5));
     await v.rerender();
@@ -6105,8 +6109,8 @@ test('board: cards filter by project; a new card posts what the person filled in
   // A new card, filed under the project in view, to Bob directly.
   click(v.tree, 'data-dsh-bots-board-new');
   await v.rerender(1);
-  findAll(v.tree, (n) => n.props['data-dsh-bots-card-title'])[0].props.onChange({ target: { value: 'Hero image for 2.4' } });
-  findAll(v.tree, (n) => n.props['data-dsh-bots-card-description'])[0].props.onChange({ target: { value: 'Calm, blue.' } });
+  // One box: its first line is the title, the rest the description.
+  findAll(v.tree, (n) => n.props['data-dsh-bots-card-text'])[0].props.onChange({ target: { value: 'Hero image for 2.4\n\nCalm, blue.\n' } });
   await v.rerender(1);
   const assignee = findAll(v.tree, (n) => n.props['data-dsh-bots-card-assignee'])[0];
   assert.deepEqual(findAll(assignee, (n) => n.type === 'option').map((o) => collect(o).join('')), ['Ada (the dispatcher decides)', 'Bob (@bob)', '研究员 (@yj)']);
@@ -6116,11 +6120,11 @@ test('board: cards filter by project; a new card posts what the person filled in
   click(v.tree, 'data-dsh-bots-card-start');
   await v.rerender();
   assert.deepEqual(v.posts.find((p) => p.path.endsWith('/needs/create')).body, { title: 'Hero image for 2.4', description: 'Calm, blue.', projectId: 'pjopc00001', assignee: 'bot-b', start: true });
-  assert.equal(findAll(v.tree, (n) => n.props['data-dsh-bots-card-title']).length, 0, 'the form closed');
+  assert.equal(findAll(v.tree, (n) => n.props['data-dsh-bots-card-text']).length, 0, 'the form closed');
   // For later: no one takes it yet.
   click(v.tree, 'data-dsh-bots-board-new');
   await v.rerender(1);
-  findAll(v.tree, (n) => n.props['data-dsh-bots-card-title'])[0].props.onChange({ target: { value: 'FAQ page' } });
+  findAll(v.tree, (n) => n.props['data-dsh-bots-card-text'])[0].props.onChange({ target: { value: 'FAQ page' } });
   await v.rerender(1);
   click(v.tree, 'data-dsh-bots-card-later');
   await v.rerender();
@@ -6143,6 +6147,93 @@ test('board: cards filter by project; a new card posts what the person filled in
   confirmButton(v.tree).props.onClick();
   await v.rerender();
   assert.ok(v.posts.some((p) => p.path.endsWith('/needs/nworking1/done')));
+  v.hooks.runCleanups();
+});
+
+test('board: a new card can make its project along with it; ⌘ or Ctrl + Enter starts it, and a card refused is tried again under that project', async () => {
+  const v = await openView('data-dsh-bots-needs-entry');
+  const plain = globalThis.fetch;
+  let refuse = true;
+  globalThis.fetch = async (url, init) => {
+    if (refuse && String(url).endsWith('/needs/create')) return { ok: true, json: async () => ({ ok: false, reason: 'not now' }) };
+    return plain(url, init);
+  };
+  const field = (attr) => findAll(v.tree, (n) => n.props[attr])[0];
+  const posted = (path) => v.posts.filter((p) => p.path.endsWith(path)).map((p) => p.body);
+  const key = (over) => ({ key: 'Enter', preventDefault() {}, ...over });
+  try {
+    click(v.tree, 'data-dsh-bots-board-new');
+    await v.rerender(1);
+    const long = 'Compare what the five competitors charge in Europe and North America, and say where our own prices are off';
+    field('data-dsh-bots-card-text').props.onChange({ target: { value: long } });
+    field('data-dsh-bots-card-project').props.onChange({ target: { value: '+' } });
+    await v.rerender(1);
+    // Without a name for the project there is nothing to make yet.
+    assert.equal(field('data-dsh-bots-card-start').props.disabled, true);
+    assert.match(collect(v.tree).join(' '), /It gets a folder of its own, named after it/);
+    field('data-dsh-bots-card-project-name').props.onChange({ target: { value: 'Pricing' } });
+    await v.rerender(1);
+    await new Promise((r) => setTimeout(r, 220));
+    await v.rerender();
+    assert.equal(field('data-dsh-bots-card-project-folder').props['data-dsh-bots-card-project-folder'], '~/code/Pricing');
+    assert.match(collect(v.tree).join(' '), /Makes the folder ~\/code\/Pricing, where its tasks work/);
+    // Enter alone is a new line; with ⌘ or Ctrl it starts the card.
+    field('data-dsh-bots-card-text').props.onKeyDown(key({}));
+    await v.rerender();
+    assert.deepEqual(posted('/projects/save'), []);
+    field('data-dsh-bots-card-text').props.onKeyDown(key({ metaKey: true }));
+    await v.rerender();
+    assert.deepEqual(posted('/projects/save'), [{ project: { name: 'Pricing', autoDir: true } }]);
+    // The card was refused: the form stays, now under the project made, and trying again makes no other.
+    assert.equal(field('data-dsh-bots-card-text').props.value, long);
+    assert.equal(field('data-dsh-bots-card-project').props.value, 'pjnew00001');
+    refuse = false;
+    field('data-dsh-bots-card-text').props.onKeyDown(key({ ctrlKey: true }));
+    await v.rerender();
+    assert.equal(posted('/projects/save').length, 1);
+    // A first line longer than a title is kept whole in the description.
+    assert.deepEqual(posted('/needs/create'), [{ title: long, description: long, projectId: 'pjnew00001', assignee: '', start: true }]);
+    assert.equal(field('data-dsh-bots-card-text'), undefined, 'the form closed');
+  } finally {
+    globalThis.fetch = plain;
+    v.hooks.runCleanups();
+  }
+});
+
+test('board: a new project\'s folder follows its name until another is given', async () => {
+  const v = await openView('data-dsh-bots-needs-entry');
+  const field = (attr) => findAll(v.tree, (n) => n.props[attr])[0];
+  const named = async (name) => {
+    field('data-dsh-bots-project-name').props.onChange({ target: { value: name } });
+    await v.rerender(1);
+    await new Promise((r) => setTimeout(r, 220));
+    await v.rerender();
+  };
+  click(v.tree, 'data-dsh-bots-board-projects');
+  await v.rerender(1);
+  click(v.tree, 'data-dsh-bots-project-new');
+  await v.rerender(1);
+  assert.equal(field('data-dsh-bots-project-dir').props.value, '');
+  await named('Website');
+  assert.equal(field('data-dsh-bots-project-dir').props.value, '~/code/Website');
+  assert.match(collect(v.tree).join(' '), /This folder is made when you save/);
+  await named('Docs');
+  assert.equal(field('data-dsh-bots-project-dir').props.value, '~/code/Docs');
+  assert.match(collect(v.tree).join(' '), /This folder is there already/);
+  // Enter in the name saves, and the Host names the folder.
+  field('data-dsh-bots-project-name').props.onKeyDown({ key: 'Enter' });
+  await v.rerender();
+  assert.deepEqual(v.posts.find((p) => p.path.endsWith('/projects/save')).body, { project: { name: 'Docs', key: '', repo: '', brief: '', autoDir: true } });
+  // Emptied by hand: no folder, as the person says.
+  click(v.tree, 'data-dsh-bots-project-new');
+  await v.rerender(1);
+  await named('Ideas');
+  field('data-dsh-bots-project-dir').props.onChange({ target: { value: '' } });
+  await v.rerender(1);
+  assert.equal(field('data-dsh-bots-project-dir').props.value, '');
+  click(v.tree, 'data-dsh-bots-project-save');
+  await v.rerender();
+  assert.deepEqual(v.posts.filter((p) => p.path.endsWith('/projects/save')).at(-1).body, { project: { name: 'Ideas', key: '', dir: '', repo: '', brief: '' } });
   v.hooks.runCleanups();
 });
 
@@ -6354,7 +6445,7 @@ test('waiting cards: a card in To do says what it waits for; its page adds and r
   // A new card that starts after another: one button, saying when.
   click(v.tree, 'data-dsh-bots-board-new');
   await v.rerender(1);
-  findAll(v.tree, (n) => n.props['data-dsh-bots-card-title'])[0].props.onChange({ target: { value: 'Launch post' } });
+  findAll(v.tree, (n) => n.props['data-dsh-bots-card-text'])[0].props.onChange({ target: { value: 'Launch post' } });
   await v.rerender(1);
   const select = findAll(v.tree, (n) => n.props['data-dsh-bots-card-after'])[0];
   assert.deepEqual(findAll(select, (n) => n.type === 'option').map((o) => o.props.value), ['', 'nwaiting1', 'nworking1', 'ntodo0001'], 'done and dropped cards are not waited for');

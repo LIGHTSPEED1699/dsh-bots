@@ -366,7 +366,7 @@ export function apply(ctx, config, deps = {}) {
   const magpieAt = { home, env: deps.env ?? process.env };
   const workdir = typeof cfg.workdir === 'string' && cfg.workdir.trim() ? cfg.workdir.trim() : join(homeDir(), 'bots', 'workspace');
   // What work belongs to (Bots 0.12): a request filed under a project is numbered there, and its tasks work in its folder.
-  const projects = createProjects(dir, { now: nowMs, home });
+  const projects = createProjects(dir, { now: nowMs, home, folders: join(workdir, 'projects') });
   const zone = (() => {
     try {
       return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
@@ -8361,10 +8361,17 @@ export function apply(ctx, config, deps = {}) {
     },
     // Projects (Bots 0.12): what the cards on the board are filed under.
     projects: { get: () => ({ items: projects.list().map(projectView) }) },
+    // The folder a new project of this name gets by itself, for its form to show: nothing is made yet.
+    'projects/folder': {
+      get: (url) => {
+        const { dir: at, exists } = projects.folderFor(url.searchParams.get('name') ?? '');
+        return { ok: true, dir: home && at.startsWith(`${home}/`) ? `~${at.slice(home.length)}` : at, exists };
+      },
+    },
     'projects/save': {
       post: (body) => {
         const input = body?.project && typeof body.project === 'object' ? body.project : {};
-        const fields = Object.fromEntries(['name', 'key', 'brief', 'dir', 'repo'].filter((k) => input[k] !== undefined).map((k) => [k, input[k]]));
+        const fields = Object.fromEntries(['name', 'key', 'brief', 'dir', 'autoDir', 'repo'].filter((k) => input[k] !== undefined).map((k) => [k, input[k]]));
         // Prompts read the projects as they are assembled: the dispatcher and the project's tasks see the change at their next step.
         const p = input.id ? projects.update(input.id, fields) : projects.create(fields);
         return { ok: true, project: projectView(p) };

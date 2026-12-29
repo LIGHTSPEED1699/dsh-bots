@@ -5,7 +5,7 @@
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -2845,6 +2845,21 @@ test('workdirs: cwd follows the selected folder when workspace registration fail
   await checkTask('@forge', shared);
 });
 
+test('board: a project made with autoDir gets the folder its form was shown, and its card works there', async (t) => {
+  const root = realpathSync(mkdtempSync(join(tmpdir(), 'bots-newproject-')));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const { api, made, dispose } = boardBoot({ workdir: join(root, 'shared') });
+  t.after(dispose);
+  const dir = join(root, 'shared', 'projects', '新网站');
+  const shown = await api.request('GET', `/projects/folder?name=${encodeURIComponent('新网站')}`);
+  assert.deepEqual([shown.dir, shown.exists, existsSync(dir)], [dir, false, false]);
+  const { project } = await api.request('POST', '/projects/save', { project: { name: '新网站', autoDir: true } });
+  assert.deepEqual([project.dir, existsSync(dir)], [dir, true]);
+  const card = await api.request('POST', '/needs/create', { title: 'Hero image', projectId: project.id, assignee: '@forge' });
+  const task = api.tickets.get(card.tickets[0].id);
+  assert.deepEqual(made.find((m) => m.sessionId === task.sessionId), { sessionId: task.sessionId, workspaceId: `ws:${dir}` });
+});
+
 /** A team whose dispatcher works in `shared` and Forge and Scout in folders of their own; each has a `docs/plan.md`. */
 function filesBoot(t) {
   const root = realpathSync(mkdtempSync(join(tmpdir(), 'bots-files-')));
@@ -3079,7 +3094,7 @@ test('board: projects are kept through their routes; a card filed for the dispat
   await api.request('POST', '/memory/put', { scope: project.id, note: { text: 'Pricing is in USD only.', until: '2999-01-01' } });
   await api.request('POST', '/memory/put', { scope: project.id, note: { text: 'The old launch date.', until: '2001-01-01' } });
   await assert.rejects(api.request('POST', '/projects/save', { project: { name: 'Again', key: 'opc' } }), /the key OPC is taken/);
-  await assert.rejects(api.request('POST', '/projects/save', { project: { name: 'Nowhere', dir: join(folder, 'missing') } }), /there is no folder/);
+  await assert.rejects(api.request('POST', '/projects/save', { project: { name: 'Nowhere', dir: join(folder, 'missing', 'deeper') } }), /there is no folder/);
   // Filed and handed to the dispatcher at once: the dispatcher reads it as the person's message, marked as the card.
   const card = await api.request('POST', '/needs/create', { title: 'Landing page for 2.4', description: 'Hero, pricing and FAQ.', projectId: project.id });
   assert.deepEqual([card.ref, card.status, card.description, card.asked], ['OPC-1', 'working', 'Hero, pricing and FAQ.', 'Landing page for 2.4\n\nHero, pricing and FAQ.']);
