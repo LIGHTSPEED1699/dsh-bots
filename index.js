@@ -51,6 +51,7 @@ import { isLogoName, withLogo } from './lib/logos.mjs';
 import { SECRET_MASK, CHANNEL_LABELS, channelEntry, channelIssue, createChannels, credentialsOf, askKeyHow, threadNote, turnFailedText } from './lib/channels.mjs';
 import { clipLine, createActivity, scrub } from './lib/activity.mjs';
 import { describeTiming, dmBody, dmHeader, isNoReply, NO_REPLY, noWaitReason, personaText, reportsGoDirect, ROUTER_DENY, textOf, timingFrom, timingOfEntry, troubleGoesToRequester } from './lib/prompt.mjs';
+import { isScheduledTraffic, scheduledTasks } from './lib/scheduled.mjs';
 import { MAX_TEAMS, commandsProblem, createSettings, normalizeTeamMeta } from './lib/settings.mjs';
 import { createPriceCatalog, priceOf } from './lib/prices.mjs';
 import { createLedger, promptTokens, report, ticketUsage, todayByBot, usageRow } from './lib/usage.mjs';
@@ -1683,12 +1684,11 @@ export function apply(ctx, config, deps = {}) {
     if (body === '' && !refs.length && !files.length) throw new Error('text must not be empty');
     if (sender && sender.id === target.id) throw new Error('a bot cannot message itself');
     if (sender && !admitPair(sender.id, target.id)) throw pairRefusal(sender, target);
+    const scheduled = Boolean(sender) && scheduledWork(senderSessionId);
     // A teammate's message may answer this bot's own question: only a long quiet starts a new topic here.
     await autoTopic(store.get(target.id) ?? target, sender ? 'dm' : 'user');
     const agent = await agentOf(store.get(target.id) ?? target);
     const fromTask = sender ? ticketOf(senderSessionId) : undefined;
-    // Said in a scheduled run (or a task one opened): the chats leave it out.
-    const scheduled = Boolean(sender) && (fromTask ? fromTask.origin?.via === 'schedule' : trigger.get(senderSessionId) === 'schedule');
     await sendTo(agent, {
       content: [
         { type: 'text', text: dmHeader(sender, fromTask) },
@@ -3249,6 +3249,23 @@ export function apply(ctx, config, deps = {}) {
     return originFrom({ threadKey: panelThreadKey(sessionId), kind: 'panel' });
   }
 
+  /** The tasks scheduled runs opened (lib/scheduled.mjs). */
+  const tasksOfSchedules = () => scheduledTasks(store.messagesWhere(() => true), (id) => tickets.get(id));
+  /**
+   * Whether what `sessionId` hands out now is a scheduled run's work: its task is, or its turn is a scheduled run or
+   * only takes reports on such tasks. A turn the person wrote in is theirs.
+   */
+  function scheduledWork(sessionId) {
+    const own = ticketOf(sessionId);
+    if (own) return tasksOfSchedules().has(own.id);
+    const st = turnState.get(sessionId);
+    if (!st || st.heard?.length) return false;
+    if (st.scheduled) return true;
+    if (st.other || !st.reports.size) return false;
+    const tasks = tasksOfSchedules();
+    return [...st.reports].every((id) => tasks.has(id));
+  }
+
   /**
    * The Session a ticket works in: resolved when it exists, else made and decorated as its bot.
    * `info.created` says it had to be made.
@@ -3817,6 +3834,7 @@ export function apply(ctx, config, deps = {}) {
     const parent = ticketOf(senderSessionId);
     const { origin, thread } = originOfTurn(senderSessionId, chosen);
     if (!admitPair(sender.id, target.id)) throw pairRefusal(sender, target);
+    const scheduled = scheduledWork(senderSessionId);
     const t = tickets.create({
       title,
       text: body,
@@ -3829,7 +3847,7 @@ export function apply(ctx, config, deps = {}) {
       images: refs.map((r) => r.attachmentId),
       files,
     });
-    store.log({ from: sender.id, to: target.id, text: body, kind: 'dm', ticket: t.id, ...topicFieldsOf(t), ...imageIdsOf(refs), ...filesOf(files) });
+    store.log({ from: sender.id, to: target.id, text: body, kind: 'dm', ticket: t.id, scheduled, ...topicFieldsOf(t), ...imageIdsOf(refs), ...filesOf(files) });
     if (onCreate) {
       try {
         onCreate(t);
@@ -4846,6 +4864,7 @@ export function apply(ctx, config, deps = {}) {
           const st = turnState.get(session.id) ?? { other: false, reports: new Set() };
           if (isReport) for (const t of about) st.reports.add(t.id);
           else if (kind !== 'schedule-notice' && !beside) st.other = true;
+          if (kind === 'schedule') st.scheduled = true;
           const completedRelay = id ? relayedCompletions.get(id) : undefined;
           if (completedRelay) {
             relayedCompletions.delete(id);
@@ -9030,17 +9049,6 @@ export function apply(ctx, config, deps = {}) {
   };
 
   /**
-   * What a scheduled run is made of: its prompt, and what bots say to each other about the work it started. A chat
-   * leaves it out (the Activity page and the task keep it); what a bot tells the person about it is not part of it.
-   */
-  function scheduledTraffic() {
-    const tasks = new Set(tickets.list().filter((t) => t.origin?.via === 'schedule').map((t) => t.id));
-    return (m) =>
-      (m.kind === 'system' && m.from === 'schedule') ||
-      ((m.kind === 'dm' || m.kind === 'report') && m.from !== 'user' && m.to !== 'user' && (m.scheduled === true || tasks.has(m.ticket)));
-  }
-
-  /**
    * GET /messages?bot=&limit=: a bot's chat as it was said, oldest first (Bots 0.10): a reply in a
    * thread is in it too, with the message it quotes (`quote`, like a chat app's quoted reply); and a
    * summary of the thread under each of its messages that has one. With `topic=<rootId>`: that
@@ -9059,8 +9067,11 @@ export function apply(ctx, config, deps = {}) {
     const unread = bot ? discussions.mainUnread(bot, store.mainReplies().get(bot) ?? []) : [];
     const unreadIds = new Set(unread);
     const from = bot && url.searchParams.get('includeFrom');
+    // A scheduled run's prompt and what bots say about its work stay out of a chat; the full timeline has them.
+    const tasks = bot ? tasksOfSchedules() : null;
+    const scheduled = tasks && ((m) => isScheduledTraffic(m, tasks));
     // `at`: a message the person went to from a search; the chat reaches back to it.
-    const rows = store.messages({ bot, limit, roots: false, omit: bot ? scheduledTraffic() : null, includeFrom: [from === 'unread' ? unread[0] : from, bot && url.searchParams.get('at')] });
+    const rows = store.messages({ bot, limit, roots: false, omit: scheduled, includeFrom: [from === 'unread' ? unread[0] : from, bot && url.searchParams.get('at')] });
     const byId = new Map(rows.map((m) => [m.id, m]));
     const roots = new Set(rows.map(rootIdOf).filter(Boolean));
     const replies = store.replies(bot, roots);

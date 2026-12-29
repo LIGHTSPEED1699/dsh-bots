@@ -659,7 +659,7 @@ Message = {
   ticket?: string,                  // a task's report, or a message that went to that task
   status?: 'done' | 'blocked' | 'question' | 'stalled' | 'failed',
   added?: true,                     // a message added to a task opened earlier
-  scheduled?: true,                 // a `dm` between bots outside a task, sent in a scheduled run (or a task one opened)
+  scheduled?: boolean,              // a `dm` between bots: on the one that opened a task, whether a scheduled run's work opened it; on one outside a task, `true` when sent in such work
   notSent?: true, choices?: string[],   // plain text of a turn with several places, sent to none of them
   stopped?: true,                   // the person stopped the bot here: on what it had said so far, else on their last message of the turn
   error?: string,                   // a failed turn's notice

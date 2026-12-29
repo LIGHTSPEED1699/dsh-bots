@@ -442,6 +442,40 @@ test('a scheduled run stays out of the chats: its prompt and what bots say about
   env.dispose();
 });
 
+test('a scheduled run of a bot linked to a chat app stays out of the chats too, with the work that follows from it; what the person asks for stays', async () => {
+  const env = boot();
+  const { h, api, call } = env;
+  api.store.save({ name: 'Forge' });
+  api.store.save({ name: 'Echo' });
+  const atlas = api.store.find('atlas');
+  const sid = await api.userSend(atlas, 'Good morning');
+  await h.step(sid, { answer: 'Morning!' });
+  const tg = await withTelegram(env);
+  const [run] = await h.step(sid, {
+    claim: [{ id: 'sched-1', content: [{ type: 'text', text: '[SCHEDULE REMINDER BATCH] Check the queue.' }], source: { kind: 'schedule' } }],
+    calls: [{ name: 'bot_send_message', args: { to: '@forge', text: 'Look at the queue.', report_to: 'me' } }],
+  });
+  await h.step(sid, { answer: 'Checking.' });
+  await settle();
+  const task = api.tickets.get(run.ticket.id);
+  assert.equal(task.origin.threadKey, tg.key('42'), 'its result goes to the chat app');
+  await call('bot_send_message', { status: 'done', text: 'One item waits.' }, task.sessionId);
+  await settle();
+  // The turn that takes the report hands out more: still the scheduled run's work.
+  const [next] = await h.step(sid, { calls: [{ name: 'bot_send_message', args: { to: '@echo', text: 'Handle that item.' } }] });
+  await h.step(sid, { answer: 'One item waited; Echo has it.' });
+  const [asked] = await h.step(sid, {
+    claim: [{ id: 'u-1', content: [{ type: 'text', text: 'Check the login page.' }], source: { kind: 'user' } }],
+    calls: [{ name: 'bot_send_message', args: { to: '@forge', text: 'Check the login page.' } }],
+  });
+  await settle();
+  const chat = api.routes.messages.get(new URL(`http://x/?bot=${atlas.id}`)).items;
+  const shown = (id) => chat.some((m) => m.kind === 'dm' && m.ticket === id);
+  assert.deepEqual([shown(run.ticket.id), shown(next.ticket.id), shown(asked.ticket.id)], [false, false, true]);
+  assert.ok(chat.some((m) => m.kind === 'reply' && m.text === 'One item waited; Echo has it.'));
+  env.dispose();
+});
+
 test('a report on a task from no chat, in a turn with a chat message, stays in the panel: the chat gets only its bot_reply, and a new task names its place', async () => {
   const env = boot();
   const { h, api, call } = env;
